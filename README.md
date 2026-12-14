@@ -32,8 +32,6 @@
 
 ## Screenshots
 
-> Replace any image inside [`assets/`](assets/) while keeping the same filename to update this README without changing any links.
-
 <p align="center">
   <img src="assets/screenshot-library.png" alt="Library & nested folders view" width="49%" />
   <img src="assets/screenshot-import.png" alt="Import modal with AI prompt generator" width="49%" />
@@ -71,6 +69,19 @@ Only **Node.js LTS** (`>= 20`) is required (no Electron, no Docker, no Python).
 
 ---
 
+## 6 Question Types
+
+- **Single Choice (`single` / `boolean`)** — Exclusive radio selection (`1` answer), including True/False and `[pin]` bottom-pinned options (e.g., *"None of the above"*).
+- **Multiple Choice (`multiple`)** — Rounded checkboxes supporting `0, 1, or more` correct answers (validates 0-answer questions cleanly when nothing is checked) with proportional or all-or-nothing scoring.
+- **Matching (`matching`)** — Associate left items to targets in either `one-to-one` or `one-to-many` tag mode, with unmatched distractors and independent target shuffling.
+- **Ordering (`ordering`)** — Reorder steps chronologically or logically via drag-and-drop or keyboard arrows (`↑` / `↓`), guaranteed shuffled away from the solution at launch.
+- **Matrix Grid (`matrix`)** — Evaluate multiple statements against shared columns (`single-per-row` radio buttons or `multiple-per-row` checkboxes).
+- **Fill in the Blanks (`cloze`)** — Inline rounded dropdown selectors embedded directly inside the question prompt.
+
+> See **[Question Types & Syntax Guide](docs/QUESTION_TYPES.md)** for full Markdown/JSON examples and live previews of every format, or browse the raw screenshots in **[`assets/question-types/`](assets/question-types/)**.
+
+---
+
 ## Supported Formats
 
 | Format | Capabilities | Validation |
@@ -85,7 +96,8 @@ Only **Node.js LTS** (`>= 20`) is required (no Electron, no Docker, no Python).
 
 ```plaintext
 .
-├── assets/                     # README logo & screenshots (stable filenames)
+├── assets/                     # README logo, main screenshots & question-types/ gallery
+├── docs/                       # Detailed question types & syntax guide (with previews)
 ├── .github/workflows/ci.yml    # GitHub Actions CI (typecheck, Vitest, build, architecture checks)
 ├── scripts/
 │   ├── serve.mjs               # Zero-dependency local server + SSE/beacon auto-shutdown
