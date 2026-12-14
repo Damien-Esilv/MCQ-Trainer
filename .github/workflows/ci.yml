@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify no local data or private artifacts committed
+        run: |
+          if git ls-files | grep -E '(^(quizzes|qcm|my-quizzes|backups)/|\.DS_Store$|\.env$|.*\.lnk$|^QCM Trainer\.app/)'; then
+            echo "ERROR: Private or generated local files are tracked by Git!"
+            exit 1
+          fi
+
+      - name: Enforce AI_GUIDE engineering rules
+        run: |
+          find src -type f \( -name '*.ts' -o -name '*.tsx' -o -name '*.css' \) -exec wc -l {} + | awk '$1 > 500 && $2 != "total" { print "OVER 500:", $0; bad=1 } END { exit bad }'
+          if grep -rnE "linear-gradient|radial-gradient|conic-gradient" src/; then
+            echo "ERROR: CSS gradients are forbidden!"
+            exit 1
+          fi
+          if grep -rnE "#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(" src/styles/themes.css src/styles/global.css src/styles/components.css src/styles/questions-and-rich.css src/ui/; then
+            echo "ERROR: Hardcoded colors found outside src/styles/tokens.css!"
+            exit 1
+          fi
+          if grep -rnE "from 'react'|document\.|window\.|HTMLElement" src/domain/; then
+            echo "ERROR: src/domain must not depend on React or DOM!"
+            exit 1
+          fi
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run unit tests (Vitest)
+        run: npm test
+
+      - name: Production build
+        run: npm run build

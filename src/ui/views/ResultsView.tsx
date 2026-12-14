@@ -1,0 +1,249 @@
+import { useMemo, useState } from 'react';
+import { getMissedQuestionIds, type SessionState } from '../../domain/engine/quizEngine';
+import type { Attempt, Question, Quiz, UserAnswer } from '../../domain/models/quiz';
+import { AppIcon } from '../components/AppIcon';
+import { QuestionRenderer } from '../components/QuestionRenderers/QuestionRenderer';
+import { ScoreHistoryChart } from '../components/ScoreHistoryChart';
+import { useI18n } from '../hooks/useI18n';
+import { useMediaUrls } from '../hooks/useMediaUrls';
+
+interface ResultsViewProps {
+  quiz: Quiz;
+  attempt: Attempt;
+  sessionState: SessionState;
+  historyAttempts: Attempt[];
+  onRetryMissed: (missedIds: string[]) => void;
+  onRetryAll: () => void;
+  onBackToLibrary: () => void;
+}
+
+function formatChoiceSummary(
+  question: Extract<Question, { type: 'single' | 'multiple' }>,
+  answer: UserAnswer | undefined,
+  emptyLabel: string,
+  noAnswerLabel: string
+): { submitted: string; expected: string } {
+  const optMap = new Map(question.options.map((o) => [o.id, o.text]));
+  const expected =
+    question.correctOptionIds.length === 0
+      ? emptyLabel
+      : question.correctOptionIds.map((id) => optMap.get(id) ?? id).join(', ');
+
+  if (!answer || answer.type !== 'choice') {
+    return { submitted: noAnswerLabel, expected };
+  }
+  if (answer.selectedOptionIds.length === 0) {
+    return {
+      submitted: answer.explicitEmpty ? emptyLabel : noAnswerLabel,
+      expected,
+    };
+  }
+  return {
+    submitted: answer.selectedOptionIds.map((id) => optMap.get(id) ?? id).join(', '),
+    expected,
+  };
+}
+
+export function ResultsView({
+  quiz,
+  attempt,
+  sessionState,
+  historyAttempts,
+  onRetryMissed,
+  onRetryAll,
+  onBackToLibrary,
+}: ResultsViewProps) {
+  const { t } = useI18n();
+  const mediaUrls = useMediaUrls(quiz);
+  const [errorsOnly, setErrorsOnly] = useState(false);
+
+  const missedIds = useMemo(() => getMissedQuestionIds(attempt), [attempt]);
+  const evalMap = useMemo(
+    () => new Map(attempt.evaluations.map((e) => [e.questionId, e])),
+    [attempt.evaluations]
+  );
+
+  const displayedQuestions = useMemo(() => {
+    if (!errorsOnly) return sessionState.questions;
+    return sessionState.questions.filter((q) => {
+      const ev = evalMap.get(q.id);
+      return ev && ev.outcome !== 'correct';
+    });
+  }, [errorsOnly, sessionState.questions, evalMap]);
+
+  return (
+    <div className="stack-lg animate-fade-in" style={{ maxWidth: '860px', margin: '0 auto' }}>
+      <div className="row-between" style={{ flexWrap: 'wrap', gap: 'var(--space-3)' }}>
+        <div className="stack-xs">
+          <span className="section-eyebrow">{t('results.title')}</span>
+          <h1 style={{ margin: 0, fontSize: 'var(--text-2xl)' }}>{quiz.title}</h1>
+        </div>
+        <button type="button" className="btn btn--secondary" onClick={onBackToLibrary}>
+          <AppIcon name="arrowLeft" size={15} />
+          <span>{t('results.backToLibrary')}</span>
+        </button>
+      </div>
+
+      {/* Cartes métriques */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+          gap: 'var(--space-4)',
+        }}
+      >
+        <div className="card stack-xs">
+          <span className="text-xs muted">{t('results.scoreLabel')}</span>
+          <strong style={{ fontSize: 'var(--text-2xl)' }}>
+            {attempt.rawScore} / {attempt.maxScore}
+          </strong>
+        </div>
+
+        <div className="card stack-xs">
+          <span className="text-xs muted">{t('results.percentLabel')}</span>
+          <strong style={{ fontSize: 'var(--text-2xl)' }}>
+            {Math.round(attempt.percentage)}%
+          </strong>
+        </div>
+
+        <div className="card stack-xs">
+          <span className="text-xs muted">{t('results.timeSpent')}</span>
+          <strong style={{ fontSize: 'var(--text-2xl)' }}>
+            {Math.floor(attempt.durationSeconds / 60)}m {attempt.durationSeconds % 60}s
+          </strong>
+        </div>
+
+        <div className="card stack-xs">
+          <div className="row-wrap">
+            <span className="badge badge--success">
+              {t('results.breakdown.correct')}: {attempt.counts.correct}
+            </span>
+            <span className="badge badge--warning">
+              {t('results.breakdown.partial')}: {attempt.counts.partial}
+            </span>
+            <span className="badge badge--error">
+              {t('results.breakdown.wrong')}: {attempt.counts.wrong}
+            </span>
+            <span className="badge">
+              {t('results.breakdown.unanswered')}: {attempt.counts.unanswered}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Actions de relance */}
+      <div className="row-wrap">
+        {missedIds.length > 0 && (
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={() => onRetryMissed(missedIds)}
+          >
+            <AppIcon name="rotateCcw" size={15} />
+            <span>{t('results.retryErrors', { count: missedIds.length })}</span>
+          </button>
+        )}
+        <button type="button" className="btn btn--secondary" onClick={onRetryAll}>
+          <AppIcon name="play" size={15} />
+          <span>{t('results.retryAll')}</span>
+        </button>
+      </div>
+
+      {/* Historique SVG */}
+      <section className="card stack-sm">
+        <h2 style={{ margin: 0, fontSize: 'var(--text-lg)' }}>
+          {t('results.historyTitle')}
+        </h2>
+        <ScoreHistoryChart attempts={historyAttempts} />
+      </section>
+
+      {/* Filtre erreurs */}
+      <div className="row-between" style={{ flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+        <div className="tabs">
+          <button
+            type="button"
+            className={`tab-btn ${!errorsOnly ? 'tab-btn--active' : ''}`}
+            onClick={() => setErrorsOnly(false)}
+          >
+            {t('results.showAllQuestions', { count: sessionState.questions.length })}
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${errorsOnly ? 'tab-btn--active' : ''}`}
+            onClick={() => setErrorsOnly(true)}
+          >
+            {t('results.filterErrorsOnly')} ({missedIds.length})
+          </button>
+        </div>
+      </div>
+
+      {displayedQuestions.length === 0 ? (
+        <div className="alert-banner alert-banner--success">{t('results.noErrors')}</div>
+      ) : (
+        <div className="stack-md">
+          {displayedQuestions.map((question, idx) => {
+            const ev = evalMap.get(question.id);
+            const answer = sessionState.answers[question.id];
+            const outcomeClass =
+              ev?.outcome === 'correct'
+                ? 'badge--success'
+                : ev?.outcome === 'partial'
+                ? 'badge--warning'
+                : ev?.outcome === 'wrong'
+                ? 'badge--error'
+                : '';
+
+            const choiceSummary =
+              question.type === 'single' || question.type === 'multiple'
+                ? formatChoiceSummary(
+                    question,
+                    answer,
+                    t('results.emptySelection'),
+                    t('results.noAnswerGiven')
+                  )
+                : null;
+
+            return (
+              <article key={question.id} className="card stack-md">
+                <div className="row-between" style={{ flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+                  <div className="row">
+                    <span className="badge">#{idx + 1}</span>
+                    {ev && (
+                      <span className={`badge ${outcomeClass}`}>
+                        {t(`results.breakdown.${ev.outcome}`)} · {ev.earnedPoints} /{' '}
+                        {ev.maxPoints}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <QuestionRenderer
+                  question={question}
+                  answer={answer}
+                  cardinalityMode={sessionState.settings.cardinalityMode}
+                  revealed={true}
+                  mediaUrls={mediaUrls}
+                  onChange={() => {}}
+                />
+
+                {choiceSummary && (
+                  <div className="row-wrap text-xs muted">
+                    <span>
+                      <strong>{t('results.submittedAnswer')} :</strong>{' '}
+                      {choiceSummary.submitted}
+                    </span>
+                    <span>·</span>
+                    <span>
+                      <strong>{t('results.expectedAnswer')} :</strong>{' '}
+                      {choiceSummary.expected}
+                    </span>
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

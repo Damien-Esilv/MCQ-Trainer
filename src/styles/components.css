@@ -1,0 +1,486 @@
+/* ==========================================================================
+   Composants & vues — Bibliothèque, Config, Examen, Contenu riche, Lightbox
+   Zéro couleur en dur hors tokens.css. Zéro gradient.
+   ========================================================================== */
+
+/* Bibliothèque & Sidebar dossiers */
+.library-layout {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .library-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sidebar-card {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.folder-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.folder-item {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  contain: layout paint;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  padding: 0.48rem 0.75rem;
+  text-align: left;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  transition:
+    color 0.325s var(--ease-wipe),
+    border-color 0.25s ease,
+    background-color 0.18s ease 0.14s;
+}
+
+.folder-item::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  background-color: var(--color-surface-alt);
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 0.325s var(--ease-wipe);
+  z-index: -1;
+}
+
+.folder-item:hover:not(.folder-item--active)::before {
+  transform: scaleY(1);
+}
+
+.folder-item:hover:not(.folder-item--active) {
+  background-color: var(--color-surface-alt);
+  border-color: var(--color-surface-alt);
+}
+
+.folder-item--active {
+  background-color: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  font-weight: 600;
+}
+
+.folder-item-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+}
+
+.folder-item-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.folder-chevron-spacer {
+  width: 22px;
+  flex-shrink: 0;
+}
+
+.folder-progress-card {
+  padding: var(--space-3) var(--space-4);
+}
+
+.folder-grid-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.folder-grid-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-control);
+  background-color: var(--color-accent-soft);
+  color: var(--color-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.search-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-input-icon {
+  position: absolute;
+  left: 14px;
+  display: inline-flex;
+  color: var(--color-muted);
+  pointer-events: none;
+}
+
+.search-input {
+  padding-left: 2.4rem;
+  border-radius: var(--radius-pill);
+}
+
+.empty-state-card {
+  text-align: center;
+  padding: var(--space-10);
+}
+
+.empty-state-img {
+  width: 200px;
+  height: auto;
+  margin-bottom: var(--space-4);
+}
+
+.empty-state-desc {
+  max-width: 420px;
+  margin: 0 auto var(--space-4);
+}
+
+.quiz-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-4);
+}
+
+.quiz-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  height: 100%;
+}
+
+.quiz-card-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 1.3;
+}
+
+.quiz-card-desc {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.quiz-card-footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.quiz-card-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-2);
+}
+
+.quiz-card-folder-select {
+  min-width: 0;
+  max-width: 150px;
+  flex: 1;
+  padding: 0.3rem 0.55rem;
+}
+
+.quiz-card-body-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+}
+
+.quiz-card-body-btn:hover .quiz-card-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Navigation header & vues Stats / Détails */
+.header-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.stats-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-4);
+}
+
+.detail-question-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background-color: var(--color-bg);
+}
+
+.detail-question-prompt {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+
+/* Menu contextuel trois petits points */
+.action-menu-popover {
+  position: fixed;
+  z-index: 110;
+  min-width: 200px;
+  padding: 6px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: fadeInOnly 120ms ease-out;
+}
+
+.action-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 0.48rem 0.7rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-align: left;
+  transition: background-color var(--transition-fast);
+}
+
+.action-menu-item:hover {
+  background-color: var(--color-surface-alt);
+}
+
+.action-menu-item--danger {
+  color: var(--color-error-ink);
+}
+
+.action-menu-item--danger:hover {
+  background-color: var(--color-error-bg);
+}
+
+/* Configuration de session (alignement uniforme) */
+.config-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+@media (max-width: 720px) {
+  .config-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.config-card-equal {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.config-section-title {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.config-subfields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.scoring-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+@media (max-width: 640px) {
+  .scoring-grid,
+  .config-subfields {
+    grid-template-columns: 1fr;
+  }
+}
+
+.field-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-2);
+  height: 100%;
+}
+
+/* En-tête examen & barre de progression */
+.exam-header-card {
+  padding: var(--space-4) var(--space-5);
+}
+
+.exam-quiz-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progress-track {
+  width: 100%;
+  height: 8px;
+  background-color: var(--color-surface-alt);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background-color: var(--color-accent);
+  border-radius: var(--radius-pill);
+  transition: width var(--transition-base);
+}
+
+.pill-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.pill-step {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  contain: layout paint;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    color 0.325s var(--ease-wipe),
+    border-color 0.25s ease,
+    background-color 0.18s ease 0.14s;
+}
+
+.pill-step::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  background-color: var(--color-secondary-hover-bg);
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 0.325s var(--ease-wipe);
+  z-index: -1;
+}
+
+.pill-step:hover:not(.pill-step--current)::before {
+  transform: scaleY(1);
+}
+
+.pill-step:hover:not(.pill-step--current) {
+  background-color: var(--color-secondary-hover-bg);
+  border-color: var(--color-secondary-hover-bg);
+  color: var(--color-secondary-hover-ink);
+}
+
+.pill-step--current {
+  border-color: var(--color-ink);
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.pill-step--answered {
+  background-color: var(--color-answered-bg);
+  border-color: var(--color-answered-border);
+  color: var(--color-answered-ink);
+}
+
+.pill-step--flagged {
+  border-color: var(--color-warning-border);
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning-ink);
+}
+
+/* Options de question */
+.option-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  text-align: left;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.option-item:hover:not(:disabled) {
+  background-color: var(--color-surface-alt);
+  border-color: var(--color-border-strong);
+}

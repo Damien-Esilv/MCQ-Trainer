@@ -1,0 +1,108 @@
+/* ==========================================================================
+   Design Tokens — Source unique de vérité (couleurs, rayons, typo, espaces)
+   Zéro gradient autorisé. Aucune couleur en dur hors de ce fichier.
+   ========================================================================== */
+
+:root {
+  /* Palette principale obligatoire */
+  --palette-ink: #000100;
+  --palette-muted: #A1A6B4;
+  --palette-accent: #B4D2E7;
+  --palette-bg: #F8F8F8;
+  --palette-white: #FFFFFF;
+
+  /* Nuances dérivées sobres et mates pour états Light */
+  --palette-ink-soft: #1E2022;
+  --palette-border-light: #E2E4E9;
+  --palette-surface-alt: #F0F2F5;
+  --palette-accent-soft: #EBF3F9;
+  --palette-accent-strong: #8EB8D6;
+  --palette-code-bg: #F1F3F6;
+
+  /* Nuances sémantiques Light (contraste WCAG AA) */
+  --palette-success-ink: #175938;
+  --palette-success-bg: #E8F4ED;
+  --palette-success-border: #9CCBB0;
+
+  --palette-error-ink: #922324;
+  --palette-error-bg: #FAECEC;
+  --palette-error-border: #DFACAC;
+
+  --palette-warning-ink: #7A4F00;
+  --palette-warning-bg: #FCF4E2;
+  --palette-warning-border: #DEC487;
+
+  /* Palette Dark harmonisée (déclarée ici, activée dans themes.css) */
+  --palette-dark-bg: #0D0F10;
+  --palette-dark-surface: #16181B;
+  --palette-dark-surface-alt: #1E2126;
+  --palette-dark-ink: #F2F4F7;
+  --palette-dark-muted: #989FA9;
+  --palette-dark-border: #2B2F36;
+  --palette-dark-accent: #B4D2E7;
+  --palette-dark-accent-ink: #000100;
+  --palette-dark-accent-soft: #1E2E3A;
+  --palette-dark-answered-bg: #203445;
+  --palette-dark-answered-border: #6394BA;
+  --palette-dark-answered-ink: #E6F2FA;
+  --palette-dark-code-bg: #111316;
+
+  --palette-dark-success-ink: #7AD1A1;
+  --palette-dark-success-bg: #14281E;
+  --palette-dark-success-border: #2B5941;
+
+  --palette-dark-error-ink: #F09393;
+  --palette-dark-error-bg: #2C1617;
+  --palette-dark-error-border: #663132;
+
+  --palette-dark-warning-ink: #ECC26B;
+  --palette-dark-warning-bg: #2B2212;
+  --palette-dark-warning-border: #614C24;
+
+  /* Ombres neutres très discrètes (aucun gradient) */
+  --palette-shadow-sm: rgba(0, 1, 0, 0.04);
+  --palette-shadow-md: rgba(0, 1, 0, 0.08);
+  --palette-backdrop: rgba(0, 1, 0, 0.45);
+  --palette-dark-shadow-sm: rgba(0, 0, 0, 0.25);
+  --palette-dark-shadow-md: rgba(0, 0, 0, 0.45);
+  --palette-dark-backdrop: rgba(0, 0, 0, 0.72);
+
+  /* Typographie */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+
+  /* Espacements */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  /* Rayons arrondis obligatoires */
+  --radius-sm: 10px;
+  --radius-control: 14px;
+  --radius-card: 20px;
+  --radius-modal: 24px;
+  --radius-pill: 9999px;
+
+  /* Transitions */
+  --transition-fast: 140ms cubic-bezier(0.2, 0, 0, 1);
+  --transition-base: 220ms cubic-bezier(0.2, 0, 0, 1);
+  --ease-wipe: cubic-bezier(0.83, 0, 0.17, 1);
+
+  /* Largeurs max */
+  --container-max: 1220px;
+  --exam-max: 840px;
+}

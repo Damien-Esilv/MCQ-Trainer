@@ -1,0 +1,96 @@
+/* ==========================================================================
+   Thèmes Light (défaut) et Dark — Référencent uniquement les tokens de tokens.css
+   ========================================================================== */
+
+:root,
+[data-theme='light'] {
+  --color-bg: var(--palette-bg);
+  --color-surface: var(--palette-white);
+  --color-surface-alt: var(--palette-surface-alt);
+  --color-ink: var(--palette-ink);
+  --color-ink-soft: var(--palette-ink-soft);
+  --color-muted: var(--palette-muted);
+  --color-border: var(--palette-border-light);
+  --color-border-strong: var(--palette-muted);
+
+  --color-accent: var(--palette-accent);
+  --color-accent-soft: var(--palette-accent-soft);
+  --color-accent-strong: var(--palette-accent-strong);
+  --color-accent-ink: var(--palette-ink);
+
+  --color-primary-bg: var(--palette-ink);
+  --color-primary-ink: var(--palette-white);
+  --color-practice-hover-bg: var(--palette-accent);
+  --color-practice-hover-ink: var(--palette-ink);
+  --color-secondary-hover-bg: var(--palette-ink);
+  --color-secondary-hover-ink: var(--palette-white);
+
+  --color-answered-bg: var(--palette-accent-soft);
+  --color-answered-border: var(--palette-accent-strong);
+  --color-answered-ink: var(--palette-ink);
+
+  --color-code-bg: var(--palette-code-bg);
+
+  --color-success-ink: var(--palette-success-ink);
+  --color-success-bg: var(--palette-success-bg);
+  --color-success-border: var(--palette-success-border);
+
+  --color-error-ink: var(--palette-error-ink);
+  --color-error-bg: var(--palette-error-bg);
+  --color-error-border: var(--palette-error-border);
+
+  --color-warning-ink: var(--palette-warning-ink);
+  --color-warning-bg: var(--palette-warning-bg);
+  --color-warning-border: var(--palette-warning-border);
+
+  --shadow-sm: 0 1px 2px var(--palette-shadow-sm);
+  --shadow-md: 0 8px 24px var(--palette-shadow-md);
+  --backdrop: var(--palette-backdrop);
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --color-bg: var(--palette-dark-bg);
+  --color-surface: var(--palette-dark-surface);
+  --color-surface-alt: var(--palette-dark-surface-alt);
+  --color-ink: var(--palette-dark-ink);
+  --color-ink-soft: var(--palette-dark-ink);
+  --color-muted: var(--palette-dark-muted);
+  --color-border: var(--palette-dark-border);
+  --color-border-strong: var(--palette-dark-muted);
+
+  --color-accent: var(--palette-dark-accent);
+  --color-accent-soft: var(--palette-dark-accent-soft);
+  --color-accent-strong: var(--palette-dark-accent);
+  --color-accent-ink: var(--palette-dark-accent-ink);
+
+  --color-primary-bg: var(--palette-dark-accent);
+  --color-primary-ink: var(--palette-dark-accent-ink);
+  --color-practice-hover-bg: var(--palette-white);
+  --color-practice-hover-ink: var(--palette-ink);
+  --color-secondary-hover-bg: var(--palette-dark-accent);
+  --color-secondary-hover-ink: var(--palette-dark-accent-ink);
+
+  --color-answered-bg: var(--palette-dark-answered-bg);
+  --color-answered-border: var(--palette-dark-answered-border);
+  --color-answered-ink: var(--palette-dark-answered-ink);
+
+  --color-code-bg: var(--palette-dark-code-bg);
+
+  --color-success-ink: var(--palette-dark-success-ink);
+  --color-success-bg: var(--palette-dark-success-bg);
+  --color-success-border: var(--palette-dark-success-border);
+
+  --color-error-ink: var(--palette-dark-error-ink);
+  --color-error-bg: var(--palette-dark-error-bg);
+  --color-error-border: var(--palette-dark-error-border);
+
+  --color-warning-ink: var(--palette-dark-warning-ink);
+  --color-warning-bg: var(--palette-dark-warning-bg);
+  --color-warning-border: var(--palette-dark-warning-border);
+
+  --shadow-sm: 0 1px 2px var(--palette-dark-shadow-sm);
+  --shadow-md: 0 8px 24px var(--palette-dark-shadow-md);
+  --backdrop: var(--palette-dark-backdrop);
+  color-scheme: dark;
+}

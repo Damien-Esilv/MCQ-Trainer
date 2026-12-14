@@ -1,0 +1,32 @@
+# Dépendances et build
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Logs et fichiers système
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Éditeurs / IDE
+.vscode/
+.idea/
+
+# Lanceurs générés localement (créés par install.sh / install.bat)
+*.lnk
+QCM Trainer.app/
+
+# QCM personnels créés ou importés localement (seuls les tests et la démo src/storage/seedDemo.ts sont suivis)
+quizzes/
+qcm/
+my-quizzes/
+backups/
+*.qcm.json
+*.qcm.md
+*.backup.zip
+qcm-trainer-backup-*.zip
+
+# Laisser suivi le code de test et le QCM de démonstration
+!tests/
+!src/storage/seedDemo.ts
