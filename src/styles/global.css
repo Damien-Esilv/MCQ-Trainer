@@ -98,6 +98,7 @@ button {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  transition: background-color 240ms ease;
 }
 
 .app-header {
@@ -242,23 +243,19 @@ button {
   border-color: var(--color-practice-hover-bg);
   color: var(--color-practice-hover-ink);
 }
-
 .btn--secondary {
   background-color: var(--color-surface);
   color: var(--color-ink);
   border-color: var(--color-border);
 }
-
 .btn--secondary::before {
   background-color: var(--color-secondary-hover-bg);
 }
-
 .btn--secondary:hover:not(:disabled) {
   background-color: var(--color-secondary-hover-bg);
   border-color: var(--color-secondary-hover-bg);
   color: var(--color-secondary-hover-ink);
 }
-
 .btn--accent {
   background-color: var(--color-accent);
   color: var(--color-accent-ink);
@@ -403,8 +400,15 @@ button {
   color: var(--color-ink);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  padding: 0.55rem 0.85rem;
+  padding: 0.5rem 0.85rem;
+  line-height: 1.35;
+  flex-shrink: 0;
   transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.input,
+.select {
+  min-height: 40px;
 }
 
 .input:focus,
@@ -483,7 +487,6 @@ button {
 .muted { color: var(--color-muted); }
 .text-sm { font-size: var(--text-sm); }
 .text-xs { font-size: var(--text-xs); }
-
 .section-eyebrow {
   font-size: var(--text-xs);
   font-weight: 700;

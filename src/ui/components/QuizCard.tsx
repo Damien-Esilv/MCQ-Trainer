@@ -1,6 +1,7 @@
 import { flattenFolderTree } from '../../domain/folderTree';
 import type { Attempt, Folder, Quiz } from '../../domain/models/quiz';
 import { useI18n } from '../hooks/useI18n';
+import { getScoreBadgeClass } from '../utils/scoreBadge';
 import { ActionMenu, type ActionMenuItem } from './ActionMenu';
 import { AppIcon } from './AppIcon';
 
@@ -97,7 +98,7 @@ export function QuizCard({
             : t('common.questionsCount', { count: quiz.questions.length })}
         </span>
         {last && (
-          <span className="badge badge--success">
+          <span className={`badge ${getScoreBadgeClass(last.percentage)}`}>
             {t('library.lastScore', { percent: Math.round(last.percentage) })}
           </span>
         )}

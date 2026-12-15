@@ -35,6 +35,14 @@
   --color-success-bg: var(--palette-success-bg);
   --color-success-border: var(--palette-success-border);
 
+  --color-score-mid-ink: var(--palette-score-mid-ink);
+  --color-score-mid-bg: var(--palette-score-mid-bg);
+  --color-score-mid-border: var(--palette-score-mid-border);
+
+  --color-success-strong-ink: var(--palette-success-strong-ink);
+  --color-success-strong-bg: var(--palette-success-strong-bg);
+  --color-success-strong-border: var(--palette-success-strong-border);
+
   --color-error-ink: var(--palette-error-ink);
   --color-error-bg: var(--palette-error-bg);
   --color-error-border: var(--palette-error-border);
@@ -43,9 +51,13 @@
   --color-warning-bg: var(--palette-warning-bg);
   --color-warning-border: var(--palette-warning-border);
 
+  --color-timer-halfway-bg: var(--palette-timer-halfway-bg);
+  --color-timer-warning-bg: var(--palette-timer-warning-bg);
+
   --shadow-sm: 0 1px 2px var(--palette-shadow-sm);
   --shadow-md: 0 8px 24px var(--palette-shadow-md);
   --backdrop: var(--palette-backdrop);
+  --color-pause-overlay: var(--palette-pause-overlay);
   color-scheme: light;
 }
 
@@ -81,6 +93,14 @@
   --color-success-bg: var(--palette-dark-success-bg);
   --color-success-border: var(--palette-dark-success-border);
 
+  --color-score-mid-ink: var(--palette-dark-score-mid-ink);
+  --color-score-mid-bg: var(--palette-dark-score-mid-bg);
+  --color-score-mid-border: var(--palette-dark-score-mid-border);
+
+  --color-success-strong-ink: var(--palette-dark-success-strong-ink);
+  --color-success-strong-bg: var(--palette-dark-success-strong-bg);
+  --color-success-strong-border: var(--palette-dark-success-strong-border);
+
   --color-error-ink: var(--palette-dark-error-ink);
   --color-error-bg: var(--palette-dark-error-bg);
   --color-error-border: var(--palette-dark-error-border);
@@ -89,8 +109,12 @@
   --color-warning-bg: var(--palette-dark-warning-bg);
   --color-warning-border: var(--palette-dark-warning-border);
 
+  --color-timer-halfway-bg: var(--palette-dark-timer-halfway-bg);
+  --color-timer-warning-bg: var(--palette-dark-timer-warning-bg);
+
   --shadow-sm: 0 1px 2px var(--palette-dark-shadow-sm);
   --shadow-md: 0 8px 24px var(--palette-dark-shadow-md);
   --backdrop: var(--palette-dark-backdrop);
+  --color-pause-overlay: var(--palette-dark-pause-overlay);
   color-scheme: dark;
 }

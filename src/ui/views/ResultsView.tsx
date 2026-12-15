@@ -12,6 +12,8 @@ interface ResultsViewProps {
   attempt: Attempt;
   sessionState: SessionState;
   historyAttempts: Attempt[];
+  isReviewOnly?: boolean;
+  backLabel?: string;
   onRetryMissed: (missedIds: string[]) => void;
   onRetryAll: () => void;
   onBackToLibrary: () => void;
@@ -49,38 +51,51 @@ export function ResultsView({
   attempt,
   sessionState,
   historyAttempts,
+  isReviewOnly = false,
+  backLabel,
   onRetryMissed,
   onRetryAll,
   onBackToLibrary,
 }: ResultsViewProps) {
   const { t } = useI18n();
   const mediaUrls = useMediaUrls(quiz);
-  const [errorsOnly, setErrorsOnly] = useState(false);
+  const [filterMode, setFilterMode] = useState<'all' | 'errors' | 'flagged'>('all');
 
   const missedIds = useMemo(() => getMissedQuestionIds(attempt), [attempt]);
+  const flaggedSet = useMemo(
+    () => new Set(attempt.flaggedQuestionIds ?? Array.from(sessionState.flaggedIds)),
+    [attempt.flaggedQuestionIds, sessionState.flaggedIds]
+  );
   const evalMap = useMemo(
     () => new Map(attempt.evaluations.map((e) => [e.questionId, e])),
     [attempt.evaluations]
   );
 
   const displayedQuestions = useMemo(() => {
-    if (!errorsOnly) return sessionState.questions;
-    return sessionState.questions.filter((q) => {
-      const ev = evalMap.get(q.id);
-      return ev && ev.outcome !== 'correct';
-    });
-  }, [errorsOnly, sessionState.questions, evalMap]);
+    if (filterMode === 'errors') {
+      return sessionState.questions.filter((q) => {
+        const ev = evalMap.get(q.id);
+        return ev && ev.outcome !== 'correct';
+      });
+    }
+    if (filterMode === 'flagged') {
+      return sessionState.questions.filter((q) => flaggedSet.has(q.id));
+    }
+    return sessionState.questions;
+  }, [filterMode, sessionState.questions, evalMap, flaggedSet]);
 
   return (
     <div className="stack-lg animate-fade-in" style={{ maxWidth: '860px', margin: '0 auto' }}>
       <div className="row-between" style={{ flexWrap: 'wrap', gap: 'var(--space-3)' }}>
         <div className="stack-xs">
-          <span className="section-eyebrow">{t('results.title')}</span>
+          <span className="section-eyebrow">
+            {isReviewOnly ? t('results.reviewTitle') : t('results.title')}
+          </span>
           <h1 style={{ margin: 0, fontSize: 'var(--text-2xl)' }}>{quiz.title}</h1>
         </div>
         <button type="button" className="btn btn--secondary" onClick={onBackToLibrary}>
           <AppIcon name="arrowLeft" size={15} />
-          <span>{t('results.backToLibrary')}</span>
+          <span>{backLabel ?? t('results.backToLibrary')}</span>
         </button>
       </div>
 
@@ -154,31 +169,44 @@ export function ResultsView({
         <h2 style={{ margin: 0, fontSize: 'var(--text-lg)' }}>
           {t('results.historyTitle')}
         </h2>
-        <ScoreHistoryChart attempts={historyAttempts} />
+        <ScoreHistoryChart attempts={historyAttempts} fullWidth />
       </section>
 
-      {/* Filtre erreurs */}
+      {/* Filtre erreurs & drapeaux */}
       <div className="row-between" style={{ flexWrap: 'wrap', gap: 'var(--space-2)' }}>
         <div className="tabs">
           <button
             type="button"
-            className={`tab-btn ${!errorsOnly ? 'tab-btn--active' : ''}`}
-            onClick={() => setErrorsOnly(false)}
+            className={`tab-btn ${filterMode === 'all' ? 'tab-btn--active' : ''}`}
+            onClick={() => setFilterMode('all')}
           >
             {t('results.showAllQuestions', { count: sessionState.questions.length })}
           </button>
           <button
             type="button"
-            className={`tab-btn ${errorsOnly ? 'tab-btn--active' : ''}`}
-            onClick={() => setErrorsOnly(true)}
+            className={`tab-btn ${filterMode === 'errors' ? 'tab-btn--active' : ''}`}
+            onClick={() => setFilterMode('errors')}
           >
             {t('results.filterErrorsOnly')} ({missedIds.length})
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${filterMode === 'flagged' ? 'tab-btn--active' : ''}`}
+            onClick={() => setFilterMode('flagged')}
+          >
+            {t('results.filterFlaggedOnly', { count: flaggedSet.size })}
           </button>
         </div>
       </div>
 
       {displayedQuestions.length === 0 ? (
-        <div className="alert-banner alert-banner--success">{t('results.noErrors')}</div>
+        <div
+          className={`alert-banner ${
+            filterMode === 'errors' ? 'alert-banner--success' : ''
+          }`}
+        >
+          {filterMode === 'flagged' ? t('results.noFlagged') : t('results.noErrors')}
+        </div>
       ) : (
         <div className="stack-md">
           {displayedQuestions.map((question, idx) => {

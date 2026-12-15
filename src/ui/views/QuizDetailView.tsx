@@ -1,10 +1,16 @@
-import { useMemo } from 'react';
-import { getMissedQuestionIds } from '../../domain/engine/quizEngine';
+import { useMemo, useState } from 'react';
+import { getMissedQuestionIds, isFullAttempt } from '../../domain/engine/quizEngine';
+import {
+  computeQuestionWeakSpots,
+  getRecurringWeakQuestionIds,
+} from '../../domain/engine/weakSpots';
 import { getFolderPathLabel } from '../../domain/folderTree';
 import type { Attempt, Folder, Quiz } from '../../domain/models/quiz';
 import { AppIcon } from '../components/AppIcon';
+import { QuizQuestionPreviewList } from '../components/QuizQuestionPreviewList';
 import { ScoreHistoryChart } from '../components/ScoreHistoryChart';
 import { useI18n } from '../hooks/useI18n';
+import { getScoreBadgeClass } from '../utils/scoreBadge';
 
 interface QuizDetailViewProps {
   quiz: Quiz;
@@ -13,6 +19,7 @@ interface QuizDetailViewProps {
   onBack: () => void;
   onConfigure: (quiz: Quiz) => void;
   onRetryMissed: (quiz: Quiz, questionIds: string[]) => void;
+  onReviewAttempt: (quiz: Quiz, attempt: Attempt) => void;
   onExport: (quiz: Quiz, format: 'json' | 'markdown' | 'zip') => void;
   onDelete: (quiz: Quiz) => void;
 }
@@ -24,16 +31,34 @@ export function QuizDetailView({
   onBack,
   onConfigure,
   onRetryMissed,
+  onReviewAttempt,
   onExport,
   onDelete,
 }: QuizDetailViewProps) {
   const { t } = useI18n();
+  const [chartScope, setChartScope] = useState<'all' | 'full'>('all');
 
   const sortedAsc = useMemo(
     () => [...attempts].sort((a, b) => a.createdAt - b.createdAt),
     [attempts]
   );
   const sortedDesc = useMemo(() => [...sortedAsc].reverse(), [sortedAsc]);
+
+  const fullAttemptsAsc = useMemo(
+    () => sortedAsc.filter((a) => isFullAttempt(a, quiz.questions.length)),
+    [sortedAsc, quiz.questions.length]
+  );
+
+  const displayedChartAttempts = chartScope === 'full' ? fullAttemptsAsc : sortedAsc;
+
+  const weakStats = useMemo(
+    () => computeQuestionWeakSpots(quiz, attempts),
+    [quiz, attempts]
+  );
+  const recurringWeakIds = useMemo(
+    () => getRecurringWeakQuestionIds(quiz, attempts),
+    [quiz, attempts]
+  );
 
   const folderLabel =
     getFolderPathLabel(folders, quiz.folderId) ?? t('library.uncategorized');
@@ -88,7 +113,10 @@ export function QuizDetailView({
 
       {/* En-tête du QCM */}
       <section className="card stack-md">
-        <div className="row-between" style={{ alignItems: 'flex-start', flexWrap: 'wrap', gap: 'var(--space-3)' }}>
+        <div
+          className="row-between"
+          style={{ alignItems: 'flex-start', flexWrap: 'wrap', gap: 'var(--space-3)' }}
+        >
           <div className="stack-xs" style={{ flex: 1, minWidth: '240px' }}>
             <span className="section-eyebrow">{t('quizDetail.title')}</span>
             <h1 style={{ margin: 0, fontSize: 'var(--text-2xl)' }}>{quiz.title}</h1>
@@ -171,11 +199,58 @@ export function QuizDetailView({
       </div>
 
       <section className="card stack-sm">
-        <h2 className="config-section-title">{t('results.historyTitle')}</h2>
-        <ScoreHistoryChart attempts={sortedAsc} />
+        <div className="row-between" style={{ flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+          <h2 className="config-section-title">{t('results.historyTitle')}</h2>
+          {sortedAsc.length > 0 && (
+            <div className="tabs">
+              <button
+                type="button"
+                className={`tab-btn ${chartScope === 'all' ? 'tab-btn--active' : ''}`}
+                onClick={() => setChartScope('all')}
+              >
+                {t('quizDetail.chartFilterAll', { count: sortedAsc.length })}
+              </button>
+              <button
+                type="button"
+                className={`tab-btn ${chartScope === 'full' ? 'tab-btn--active' : ''}`}
+                onClick={() => setChartScope('full')}
+              >
+                {t('quizDetail.chartFilterFull', { count: fullAttemptsAsc.length })}
+              </button>
+            </div>
+          )}
+        </div>
+        <ScoreHistoryChart
+          attempts={displayedChartAttempts}
+          fullWidth
+          onSelectAttempt={(att) => onReviewAttempt(quiz, att)}
+        />
       </section>
 
-      {/* Liste des tentatives avec bouton de relance des erreurs par tentative */}
+      {recurringWeakIds.length > 0 && (
+        <section className="card row-between" style={{ flexWrap: 'wrap', gap: 'var(--space-3)' }}>
+          <div className="stack-xs">
+            <h2 className="config-section-title">
+              {t('quizDetail.weakSpotsTitle', { count: recurringWeakIds.length })}
+            </h2>
+            <p className="muted text-xs" style={{ margin: 0 }}>
+              {t('quizDetail.weakSpotsHint')}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn--secondary"
+            onClick={() => onRetryMissed(quiz, recurringWeakIds)}
+          >
+            <AppIcon name="rotateCcw" size={14} />
+            <span>
+              {t('quizDetail.practiceWeakSpots', { count: recurringWeakIds.length })}
+            </span>
+          </button>
+        </section>
+      )}
+
+      {/* Liste des tentatives cliquables pour revue directe ou relance des erreurs */}
       {sortedDesc.length > 0 && (
         <section className="card stack-md">
           <h2 className="config-section-title">{t('quizDetail.attemptsListTitle')}</h2>
@@ -193,40 +268,84 @@ export function QuizDetailView({
               <tbody>
                 {sortedDesc.map((att) => {
                   const missed = getMissedQuestionIds(att);
+                  const full = isFullAttempt(att, quiz.questions.length);
                   return (
-                    <tr key={att.id}>
-                      <td>{new Date(att.createdAt).toLocaleString()}</td>
-                      <td>
-                        {att.correctionMode === 'exam'
-                          ? t('config.examMode')
-                          : t('config.trainingMode')}
+                    <tr
+                      key={att.id}
+                      className="attempt-row-clickable attempt-row-singleline"
+                      onClick={() => onReviewAttempt(quiz, att)}
+                    >
+                      <td className="attempt-cell-nowrap">
+                        {new Date(att.createdAt).toLocaleString(undefined, {
+                          dateStyle: 'short',
+                          timeStyle: 'short',
+                        })}
                       </td>
-                      <td>
-                        <strong>
-                          {att.rawScore} / {att.maxScore}
-                        </strong>{' '}
-                        ({Math.round(att.percentage)}%)
+                      <td className="attempt-cell-nowrap">
+                        <div className="attempt-inline-group">
+                          <span>
+                            {att.correctionMode === 'exam'
+                              ? t('nav.examShort')
+                              : t('nav.trainingShort')}
+                          </span>
+                          <span className="badge">
+                            {full
+                              ? t('quizDetail.sessionTypeFull', {
+                                  count: att.questionIds.length,
+                                })
+                              : t('quizDetail.sessionTypeSubset', {
+                                  count: att.questionIds.length,
+                                })}
+                          </span>
+                        </div>
                       </td>
-                      <td>{att.durationSeconds}s</td>
-                      <td style={{ textAlign: 'right' }}>
-                        {missed.length > 0 ? (
+                      <td className="attempt-cell-nowrap">
+                        <div className="attempt-inline-group">
+                          <strong>
+                            {att.rawScore} / {att.maxScore}
+                          </strong>
+                          <span className={`badge ${getScoreBadgeClass(att.percentage)}`}>
+                            {Math.round(att.percentage)}%
+                          </span>
+                        </div>
+                      </td>
+                      <td className="attempt-cell-nowrap">{att.durationSeconds}s</td>
+                      <td
+                        className="attempt-cell-nowrap"
+                        style={{ textAlign: 'right' }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div
+                          className="attempt-inline-group"
+                          style={{ justifyContent: 'flex-end' }}
+                        >
                           <button
                             type="button"
                             className="btn btn--secondary btn--sm"
-                            onClick={() => onRetryMissed(quiz, missed)}
+                            onClick={() => onReviewAttempt(quiz, att)}
                           >
-                            <AppIcon name="rotateCcw" size={13} />
-                            <span>
-                              {t('quizDetail.retryAttemptErrors', {
-                                count: missed.length,
-                              })}
-                            </span>
+                            <AppIcon name="eye" size={13} />
+                            <span>{t('quizDetail.reviewAttempt')}</span>
                           </button>
-                        ) : (
-                          <span className="badge badge--success">
-                            {t('quizDetail.allCorrectAttempt')}
-                          </span>
-                        )}
+                          {missed.length > 0 ? (
+                            <button
+                              type="button"
+                              className="btn btn--secondary btn--sm"
+                              onClick={() => onRetryMissed(quiz, missed)}
+                            >
+                              <AppIcon name="rotateCcw" size={13} />
+                              <span>
+                                {t('quizDetail.retryAttemptErrors', {
+                                  count: missed.length,
+                                })}
+                              </span>
+                            </button>
+                          ) : (
+                            <span className="badge badge--success-strong">
+                              {t('quizDetail.allCorrectAttempt')}
+                            </span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -237,26 +356,7 @@ export function QuizDetailView({
         </section>
       )}
 
-      {/* Aperçu des questions */}
-      <section className="card stack-md">
-        <h2 className="config-section-title">
-          {t('quizDetail.questionsPreviewTitle', { count: quiz.questions.length })}
-        </h2>
-        <div className="stack-xs">
-          {quiz.questions.map((q, idx) => (
-            <div key={q.id} className="detail-question-row">
-              <span className="badge">#{idx + 1}</span>
-              <span className="detail-question-prompt">
-                {q.prompt.replace(/\s+/g, ' ').slice(0, 130)}
-                {q.prompt.length > 130 ? '…' : ''}
-              </span>
-              <span className="badge badge--accent">
-                {t('common.pointsCount', { points: q.points })}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
+      <QuizQuestionPreviewList quiz={quiz} weakStats={weakStats} />
     </div>
   );
 }

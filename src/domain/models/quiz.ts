@@ -99,6 +99,7 @@ export interface SessionSettings {
   globalTimerMinutes: number;
   globalTimerAction: 'auto-submit' | 'visual-alert';
   perQuestionTimerSeconds: number;
+  timerVisualAlerts?: boolean;
   shuffleQuestions: boolean;
   questionLimit: number | null;
   shuffleOptions: boolean;
@@ -159,12 +160,15 @@ export interface Attempt {
   createdAt: number;
   durationSeconds: number;
   correctionMode: CorrectionMode;
+  cardinalityMode?: CardinalityMode;
   rawScore: number;
   maxScore: number;
   percentage: number;
   counts: AttemptCounts;
   evaluations: QuestionEvaluation[];
   questionIds: string[];
+  totalQuizQuestions?: number;
+  flaggedQuestionIds?: string[];
   answers: Record<string, UserAnswer>;
 }
 

@@ -12,6 +12,7 @@ import { evaluateQuestion, evaluateQuizSession, isAnswerProvided } from './scori
 export interface SessionState {
   quizId: string;
   quizTitle: string;
+  totalQuizQuestions: number;
   settings: SessionSettings;
   questions: Question[];
   currentIndex: number;
@@ -50,6 +51,7 @@ export function createSessionState(
   return {
     quizId: quiz.id,
     quizTitle: quiz.title,
+    totalQuizQuestions: quiz.questions.length,
     settings,
     questions,
     currentIndex: 0,
@@ -171,12 +173,15 @@ export function submitSession(
     createdAt: now,
     durationSeconds,
     correctionMode: state.settings.correctionMode,
+    cardinalityMode: state.settings.cardinalityMode,
     rawScore: summary.rawScore,
     maxScore: summary.maxScore,
     percentage: summary.percentage,
     counts: summary.counts,
     evaluations: summary.evaluations,
     questionIds: state.questions.map((q) => q.id),
+    totalQuizQuestions: state.totalQuizQuestions,
+    flaggedQuestionIds: Array.from(state.flaggedIds),
     answers: state.answers,
   };
 
@@ -190,4 +195,53 @@ export function getMissedQuestionIds(attempt: Attempt): string[] {
   return attempt.evaluations
     .filter((ev) => ev.outcome !== 'correct')
     .map((ev) => ev.questionId);
+}
+
+export function isFullAttempt(attempt: Attempt, quizQuestionCount: number): boolean {
+  const expected = attempt.totalQuizQuestions ?? quizQuestionCount;
+  if (expected <= 0) return true;
+  return attempt.questionIds.length >= expected;
+}
+
+export function buildSessionStateFromAttempt(quiz: Quiz, attempt: Attempt): SessionState {
+  const questionMap = new Map(quiz.questions.map((q) => [q.id, q]));
+  const orderedQuestions = attempt.questionIds
+    .map((id) => questionMap.get(id))
+    .filter((q): q is Question => Boolean(q));
+  const questions = orderedQuestions.length > 0 ? orderedQuestions : quiz.questions;
+
+  return {
+    quizId: quiz.id,
+    quizTitle: attempt.quizTitle || quiz.title,
+    totalQuizQuestions: attempt.totalQuizQuestions ?? quiz.questions.length,
+    settings: {
+      cardinalityMode: attempt.cardinalityMode ?? 'per-question',
+      correctionMode: attempt.correctionMode,
+      timerMode: 'none',
+      globalTimerMinutes: 20,
+      globalTimerAction: 'auto-submit',
+      perQuestionTimerSeconds: 45,
+      timerVisualAlerts: false,
+      shuffleQuestions: false,
+      questionLimit: null,
+      shuffleOptions: false,
+      negativeMarking: {
+        enabled: false,
+        correctPoints: 1,
+        wrongPenalty: 0.5,
+        unansweredPenalty: 0,
+        multiChoiceStrategy: 'proportional',
+        floorPerQuestionAtZero: true,
+        floorTotalAtZero: true,
+        ...quiz.defaultSettings?.negativeMarking,
+      },
+    },
+    questions,
+    currentIndex: 0,
+    answers: attempt.answers ?? {},
+    flaggedIds: new Set(attempt.flaggedQuestionIds ?? []),
+    revealedIds: new Set(questions.map((q) => q.id)),
+    startedAt: attempt.createdAt - attempt.durationSeconds * 1000,
+    finishedAttempt: attempt,
+  };
 }

@@ -3,6 +3,7 @@ import { DEFAULT_SESSION_SETTINGS } from '../../config/defaults.config';
 import type { Quiz, SessionSettings } from '../../domain/models/quiz';
 import { canUseSingleCardinality } from '../../domain/validators/quizValidator';
 import { AppIcon } from '../components/AppIcon';
+import { ScoringConfigCard } from '../components/ScoringConfigCard';
 import { useI18n } from '../hooks/useI18n';
 
 interface QuizConfigViewProps {
@@ -26,6 +27,8 @@ export function QuizConfigView({
     const merged: SessionSettings = {
       ...base,
       ...quiz.defaultSettings,
+      timerVisualAlerts:
+        quiz.defaultSettings?.timerVisualAlerts ?? base.timerVisualAlerts ?? false,
       negativeMarking: {
         ...base.negativeMarking,
         ...quiz.defaultSettings?.negativeMarking,
@@ -245,6 +248,44 @@ export function QuizConfigView({
                 />
               </label>
             )}
+
+            {settings.timerMode !== 'none' && (
+              <div
+                role="switch"
+                tabIndex={0}
+                aria-checked={Boolean(settings.timerVisualAlerts)}
+                className="scoring-toggle-banner"
+                style={{ marginTop: 'var(--space-1)' }}
+                onClick={() =>
+                  setSettings((p) => ({
+                    ...p,
+                    timerVisualAlerts: !p.timerVisualAlerts,
+                  }))
+                }
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSettings((p) => ({
+                      ...p,
+                      timerVisualAlerts: !p.timerVisualAlerts,
+                    }));
+                  }
+                }}
+              >
+                <div className="stack-xs" style={{ gap: '2px' }}>
+                  <strong className="text-xs">{t('config.timerVisualAlerts')}</strong>
+                  <span className="muted text-xs">{t('config.timerVisualAlertsHint')}</span>
+                </div>
+                <span
+                  className={`switch-pill ${
+                    settings.timerVisualAlerts ? 'switch-pill--on' : ''
+                  }`}
+                  aria-hidden="true"
+                >
+                  <span className="switch-pill-thumb" />
+                </span>
+              </div>
+            )}
           </div>
         </section>
 
@@ -303,106 +344,10 @@ export function QuizConfigView({
         </section>
       </div>
 
-      <section className="card stack-md">
-        <div className="row-between" style={{ flexWrap: 'wrap', gap: 'var(--space-2)' }}>
-          <h2 className="config-section-title">{t('config.scoringSection')}</h2>
-          <label className="row text-sm" style={{ fontWeight: 600 }}>
-            <input
-              type="checkbox"
-              checked={settings.negativeMarking.enabled}
-              onChange={(e) => updateNegative('enabled', e.target.checked)}
-            />
-            <span>{t('config.enableNegativeMarking')}</span>
-          </label>
-        </div>
-
-        <div className="scoring-grid">
-          <label className="field-box text-sm">
-            <span>{t('config.correctPoints')}</span>
-            <input
-              type="number"
-              step="0.25"
-              min="0.25"
-              className="input"
-              value={settings.negativeMarking.correctPoints}
-              onChange={(e) =>
-                updateNegative('correctPoints', Math.max(0.25, Number(e.target.value) || 1))
-              }
-            />
-          </label>
-
-          <label className="field-box text-sm">
-            <span>{t('config.wrongPenalty')}</span>
-            <input
-              type="number"
-              step="0.25"
-              min="0"
-              disabled={!settings.negativeMarking.enabled}
-              className="input"
-              value={settings.negativeMarking.wrongPenalty}
-              onChange={(e) =>
-                updateNegative('wrongPenalty', Math.max(0, Number(e.target.value) || 0))
-              }
-            />
-          </label>
-
-          <label className="field-box text-sm">
-            <span>{t('config.unansweredPenalty')}</span>
-            <input
-              type="number"
-              step="0.25"
-              min="0"
-              disabled={!settings.negativeMarking.enabled}
-              className="input"
-              value={settings.negativeMarking.unansweredPenalty}
-              onChange={(e) =>
-                updateNegative(
-                  'unansweredPenalty',
-                  Math.max(0, Number(e.target.value) || 0)
-                )
-              }
-            />
-          </label>
-
-          <label className="field-box text-sm">
-            <span>{t('config.multiStrategy')}</span>
-            <select
-              className="select"
-              value={settings.negativeMarking.multiChoiceStrategy}
-              onChange={(e) =>
-                updateNegative(
-                  'multiChoiceStrategy',
-                  e.target.value as SessionSettings['negativeMarking']['multiChoiceStrategy']
-                )
-              }
-            >
-              <option value="proportional">{t('config.strategyProportional')}</option>
-              <option value="all-or-nothing">{t('config.strategyAllOrNothing')}</option>
-            </select>
-          </label>
-        </div>
-
-        <div className="row-wrap text-sm" style={{ gap: 'var(--space-5)' }}>
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={settings.negativeMarking.floorPerQuestionAtZero}
-              onChange={(e) =>
-                updateNegative('floorPerQuestionAtZero', e.target.checked)
-              }
-            />
-            <span>{t('config.floorPerQuestion')}</span>
-          </label>
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={settings.negativeMarking.floorTotalAtZero}
-              onChange={(e) => updateNegative('floorTotalAtZero', e.target.checked)}
-            />
-            <span>{t('config.floorTotal')}</span>
-          </label>
-        </div>
-      </section>
+      <ScoringConfigCard
+        negativeMarking={settings.negativeMarking}
+        onChange={updateNegative}
+      />
 
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button

@@ -6,6 +6,7 @@ import './styles/themes.css';
 import './styles/global.css';
 import './styles/components.css';
 import './styles/questions-and-rich.css';
+import './styles/config-and-insights.css';
 import { App } from './App';
 
 // Mécanisme de heartbeat léger pour arrêter le micro-serveur local à la fermeture du dernier onglet

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ASSETS } from './assets/assets.registry';
 import { DEFAULT_SESSION_SETTINGS } from './config/defaults.config';
-import { createSessionState, type SessionState } from './domain/engine/quizEngine';
+import { buildSessionStateFromAttempt, createSessionState, type SessionState } from './domain/engine/quizEngine';
 import type {
   Attempt,
   Folder,
@@ -48,6 +48,8 @@ type Screen =
       attempt: Attempt;
       session: SessionState;
       history: Attempt[];
+      isReviewOnly?: boolean;
+      returnTo?: 'library' | 'detail' | 'stats';
     };
 
 function resolveTheme(pref: ThemePreference): 'light' | 'dark' {
@@ -72,6 +74,7 @@ function triggerDownload(blob: Blob, filename: string) {
 export function App() {
   const { t, setLocale } = useI18n();
   const [themePref, setThemePref] = useState<ThemePreference>('auto');
+  const [blurOnPause, setBlurOnPause] = useState(true);
   const [effectiveTheme, setEffectiveTheme] = useState<'light' | 'dark'>(() =>
     resolveTheme('auto')
   );
@@ -89,6 +92,10 @@ export function App() {
   useEffect(() => {
     document.title = t('app.name');
   }, [t]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [screen]);
 
   useEffect(() => {
     const apply = () => {
@@ -129,10 +136,11 @@ export function App() {
     (async () => {
       try {
         await ensureDemoQuizSeeded();
-        const [savedTheme, savedLocale, savedSettings] = await Promise.all([
+        const [savedTheme, savedLocale, savedSettings, savedBlurOnPause] = await Promise.all([
           getPreference<ThemePreference>('theme'),
           getPreference<Locale>('locale'),
           getPreference<SessionSettings>('favoriteSettings'),
+          getPreference<boolean>('blurOnPause'),
         ]);
         if (!mounted) return;
         if (savedTheme === 'auto' || savedTheme === 'light' || savedTheme === 'dark') {
@@ -143,6 +151,9 @@ export function App() {
         }
         if (savedSettings) {
           setFavoriteSettings(savedSettings);
+        }
+        if (typeof savedBlurOnPause === 'boolean') {
+          setBlurOnPause(savedBlurOnPause);
         }
         await refreshLibrary();
       } catch (err) {
@@ -178,6 +189,29 @@ export function App() {
   const handleSetLocale = async (next: Locale) => {
     setLocale(next);
     await setPreference('locale', next);
+  };
+
+  const handleSetBlurOnPause = async (next: boolean) => {
+    setBlurOnPause(next);
+    await setPreference('blurOnPause', next);
+  };
+
+  const openAttemptReview = async (
+    quiz: Quiz,
+    attempt: Attempt,
+    returnTo: 'library' | 'detail' | 'stats'
+  ) => {
+    const history = await listAttemptsByQuiz(quiz.id);
+    const session = buildSessionStateFromAttempt(quiz, attempt);
+    setScreen({
+      name: 'results',
+      quiz,
+      attempt,
+      session,
+      history,
+      isReviewOnly: true,
+      returnTo,
+    });
   };
 
   const startSession = async (
@@ -314,6 +348,7 @@ export function App() {
             onRefresh={refreshLibrary}
             onSelectQuiz={(quiz) => setScreen({ name: 'config', quiz })}
             onOpenDetail={(quiz) => setScreen({ name: 'detail', quizId: quiz.id })}
+            onReviewAttempt={(quiz, att) => void openAttemptReview(quiz, att, 'library')}
           />
         ) : screen.name === 'detail' && detailQuiz ? (
           <QuizDetailView
@@ -325,6 +360,7 @@ export function App() {
             onRetryMissed={(quiz, missedIds) =>
               void startSession(quiz, favoriteSettings, missedIds)
             }
+            onReviewAttempt={(quiz, att) => void openAttemptReview(quiz, att, 'detail')}
             onExport={async (quiz, fmt) => {
               const { blob, filename } = await exportQuizFile(quiz, fmt);
               triggerDownload(blob, filename);
@@ -344,12 +380,17 @@ export function App() {
             folders={folders}
             attempts={attempts}
             onOpenQuizDetail={(quiz) => setScreen({ name: 'detail', quizId: quiz.id })}
+            onReviewAttempt={(quiz, att) => void openAttemptReview(quiz, att, 'stats')}
           />
         ) : screen.name === 'settings' ? (
           <SettingsView
             themePreference={themePref}
+            blurOnPause={blurOnPause}
+            trashCount={trashItems.length}
             onChangeTheme={handleSetTheme}
             onChangeLocale={handleSetLocale}
+            onChangeBlurOnPause={handleSetBlurOnPause}
+            onOpenTrash={() => setScreen({ name: 'trash' })}
             onRestored={refreshLibrary}
           />
         ) : screen.name === 'trash' ? (
@@ -381,6 +422,7 @@ export function App() {
           <ExamView
             quiz={screen.quiz}
             initialState={screen.session}
+            blurOnPause={blurOnPause}
             onQuit={() => setScreen({ name: 'library' })}
             onFinish={(attempt, finalState) =>
               void handleExamFinish(screen.quiz, attempt, finalState)
@@ -392,13 +434,25 @@ export function App() {
             attempt={screen.attempt}
             sessionState={screen.session}
             historyAttempts={screen.history}
+            isReviewOnly={screen.isReviewOnly}
+            backLabel={
+              screen.returnTo === 'detail' ? t('results.backToDetail') : undefined
+            }
             onRetryMissed={(missedIds) =>
               void startSession(screen.quiz, screen.session.settings, missedIds)
             }
             onRetryAll={() =>
               void startSession(screen.quiz, screen.session.settings)
             }
-            onBackToLibrary={() => setScreen({ name: 'library' })}
+            onBackToLibrary={() => {
+              if (screen.returnTo === 'detail') {
+                setScreen({ name: 'detail', quizId: screen.quiz.id });
+              } else if (screen.returnTo === 'stats') {
+                setScreen({ name: 'stats' });
+              } else {
+                setScreen({ name: 'library' });
+              }
+            }}
           />
         ) : (
           <LibraryView
@@ -408,6 +462,7 @@ export function App() {
             onRefresh={refreshLibrary}
             onSelectQuiz={(quiz) => setScreen({ name: 'config', quiz })}
             onOpenDetail={(quiz) => setScreen({ name: 'detail', quizId: quiz.id })}
+            onReviewAttempt={(quiz, att) => void openAttemptReview(quiz, att, 'library')}
           />
         )}
       </main>

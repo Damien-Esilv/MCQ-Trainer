@@ -37,62 +37,43 @@
   min-width: 0;
 }
 
-.folder-item {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  contain: layout paint;
+.folder-pill {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  gap: 6px;
   flex: 1;
   min-width: 0;
-  background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
-  padding: 0.48rem 0.75rem;
-  text-align: left;
-  font-size: var(--text-sm);
-  font-weight: 500;
+  padding: 0.25rem 0.5rem 0.25rem 0.75rem;
   transition:
-    color 0.325s var(--ease-wipe),
-    border-color 0.25s ease,
-    background-color 0.18s ease 0.14s;
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
-.folder-item::before {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  background-color: var(--color-surface-alt);
-  transform: scaleY(0);
-  transform-origin: bottom;
-  transition: transform 0.325s var(--ease-wipe);
-  z-index: -1;
-}
-
-.folder-item:hover:not(.folder-item--active)::before {
-  transform: scaleY(1);
-}
-
-.folder-item:hover:not(.folder-item--active) {
+.folder-pill:hover:not(.folder-pill--active) {
   background-color: var(--color-surface-alt);
   border-color: var(--color-surface-alt);
 }
 
-.folder-item--active {
+.folder-pill--active {
   background-color: var(--color-accent-soft);
   border-color: var(--color-accent);
   font-weight: 600;
 }
 
-.folder-item-main {
+.folder-item-btn {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   flex: 1;
   min-width: 0;
+  padding: 0.23rem 0;
+  background: transparent;
+  border: none;
+  text-align: left;
+  font-size: var(--text-sm);
+  font-weight: inherit;
 }
 
 .folder-item-label {
@@ -103,15 +84,22 @@
   white-space: nowrap;
 }
 
-.folder-actions {
+.folder-chevron-slot {
+  width: 22px;
+  height: 22px;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  justify-content: center;
   flex-shrink: 0;
 }
 
-.folder-chevron-spacer {
-  width: 22px;
+.folder-count-badge {
+  min-width: 28px;
+  justify-content: center;
+}
+
+.folder-menu-spacer {
+  width: 30px;
   flex-shrink: 0;
 }
 
@@ -337,6 +325,10 @@
   flex-direction: column;
 }
 
+.config-card-equal > .stack-sm {
+  justify-content: flex-start;
+}
+
 .config-section-title {
   margin: 0;
   font-size: var(--text-lg);
@@ -365,9 +357,8 @@
 .field-box {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: var(--space-2);
-  height: 100%;
 }
 
 /* En-tête examen & barre de progression */

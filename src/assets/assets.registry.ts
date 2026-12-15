@@ -53,6 +53,17 @@ export const ASSETS = {
       viewBox: '0 0 24 24',
       paths: ['M6 4l14 8-14 8V4z'],
     },
+    pause: {
+      viewBox: '0 0 24 24',
+      paths: ['M6 4h4v16H6z', 'M14 4h4v16h-4z'],
+    },
+    eye: {
+      viewBox: '0 0 24 24',
+      paths: [
+        'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z',
+        'M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+      ],
+    },
     trash: {
       viewBox: '0 0 24 24',
       paths: ['M3 6h18', 'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6', 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'],

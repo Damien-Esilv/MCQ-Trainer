@@ -12,7 +12,9 @@
     "library": "Bibliothèque",
     "stats": "Statistiques",
     "trash": "Corbeille",
-    "settings": "Paramètres"
+    "settings": "Paramètres",
+    "examShort": "Examen",
+    "trainingShort": "Entraînement"
   },
   "common": {
     "cancel": "Annuler",
@@ -118,6 +120,8 @@
     "timerExpireAction": "À expiration du temps",
     "timerAutoSubmit": "Soumettre automatiquement",
     "timerVisualAlert": "Afficher une alerte visuelle",
+    "timerVisualAlerts": "Alertes visuelles de rythme (mi-temps & fin de chrono)",
+    "timerVisualAlertsHint": "Flash orange pâle de 0,5 s à mi-temps, puis teinte discrète sur la dernière ligne droite.",
     "randomSection": "Mélange et sélection",
     "shuffleQuestions": "Mélanger l'ordre des questions",
     "shuffleOptions": "Mélanger les propositions (respecte les options figées)",
@@ -125,6 +129,7 @@
     "allQuestionsPlaceholder": "Toutes ({max})",
     "scoringSection": "Notation et points négatifs",
     "enableNegativeMarking": "Activer les points négatifs",
+    "enableNegativeMarkingHint": "Déduit des points en cas de mauvaise réponse ou d'abstention.",
     "correctPoints": "Points par bonne réponse",
     "wrongPenalty": "Pénalité par mauvaise réponse (valeur positive soustraite)",
     "unansweredPenalty": "Pénalité en cas de non-réponse",
@@ -143,6 +148,13 @@
     "submitExam": "Terminer et corriger",
     "submitConfirm": "Vous avez encore {unanswered} question(s) sans réponse. Soumettre l'examen ?",
     "timeRemaining": "Temps restant",
+    "timerHalfwayNotice": "Mi-temps atteinte",
+    "timerWarningNotice": "Dernière ligne droite",
+    "pauseTimer": "Pause",
+    "resumeTimer": "Reprendre",
+    "pausedTitle": "Session en pause",
+    "pausedBlurHint": "L'énoncé est masqué pendant que le chronomètre est en pause.",
+    "pausedNoBlurHint": "Chronomètre en pause.",
     "timeExpiredAlert": "Le temps imparti est écoulé ! Vous pouvez encore finaliser votre soumission.",
     "shortcutsTitle": "Raccourcis clavier",
     "shortcutsHelp": "1–9 : choisir · Entrée : valider/suivant · F : drapeau · ←/→ : naviguer · ↑/↓ : réordonner",
@@ -188,8 +200,12 @@
       "unanswered": "Non répondues"
     },
     "filterErrorsOnly": "Afficher uniquement les erreurs",
+    "filterFlaggedOnly": "À revoir ({count})",
     "showAllQuestions": "Afficher toutes les questions ({count})",
     "noErrors": "Aucune erreur sur cette session !",
+    "noFlagged": "Aucune question marquée à revoir sur cette session.",
+    "reviewTitle": "Revue de la tentative",
+    "backToDetail": "Retour à la fiche du QCM",
     "submittedAnswer": "Votre réponse",
     "expectedAnswer": "Réponse attendue",
     "noAnswerGiven": "Aucune réponse fournie",
@@ -216,7 +232,20 @@
     "questionsPreviewTitle": "Aperçu des questions ({count})",
     "missedCount": "{count} erreur(s)",
     "retryAttemptErrors": "Refaire les {count} erreur(s)",
-    "allCorrectAttempt": "Sans faute"
+    "allCorrectAttempt": "Sans faute",
+    "reviewAttempt": "Revoir",
+    "chartFilterAll": "Toutes ({count})",
+    "chartFilterFull": "Sessions complètes ({count})",
+    "sessionTypeFull": "Complet ({count} Q)",
+    "sessionTypeSubset": "Partiel ({count} Q)",
+    "weakSpotsTitle": "Points faibles récurrents ({count})",
+    "weakSpotsHint": "Questions ratées sur vos différentes tentatives, classées par taux d'échec.",
+    "practiceWeakSpots": "Travailler mes points faibles ({count})",
+    "missRateBadge": "Ratée {missed}/{total} ({rate}%)",
+    "searchQuestionsPlaceholder": "Filtrer les questions…",
+    "showAnswer": "Voir la réponse",
+    "hideAnswer": "Masquer la réponse",
+    "noMatchingQuestions": "Aucune question ne correspond à cette recherche."
   },
   "stats": {
     "title": "Statistiques globales",
@@ -234,6 +263,7 @@
     "lastCol": "Dernier",
     "avgCol": "Moyenne",
     "openDetail": "Voir détails",
+    "chartHoverHint": "{count} tentatives · survolez un point pour les détails",
     "empty": "Complétez au moins un QCM pour afficher vos statistiques globales."
   },
   "settings": {
@@ -242,9 +272,12 @@
     "themeLabel": "Thème de l'interface",
     "themeHint": "En mode Automatique, le thème suit les préférences clair/sombre de votre navigateur.",
     "languageLabel": "Langue de l'interface",
+    "blurOnPauseLabel": "Flouter les questions en pause",
+    "blurOnPauseHint": "Masque l'énoncé et les propositions lorsqu'une session chronométrée est en pause.",
     "backupTitle": "Sauvegarde et restauration des données",
     "backupHint": "Exportez l'ensemble de votre bibliothèque (dossiers, sous-dossiers, QCM, images locales, historique et réglages) dans une archive .zip ou restaurez une sauvegarde.",
-    "trashRetentionInfo": "Les QCM supprimés sont conservés automatiquement dans la corbeille pendant 30 jours avant suppression définitive."
+    "trashRetentionInfo": "Les QCM supprimés sont conservés automatiquement dans la corbeille pendant 30 jours avant suppression définitive.",
+    "openTrash": "Ouvrir la corbeille"
   },
   "trash": {
     "title": "Corbeille",

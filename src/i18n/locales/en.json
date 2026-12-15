@@ -12,7 +12,9 @@
     "library": "Library",
     "stats": "Statistics",
     "trash": "Trash",
-    "settings": "Settings"
+    "settings": "Settings",
+    "examShort": "Exam",
+    "trainingShort": "Training"
   },
   "common": {
     "cancel": "Cancel",
@@ -118,6 +120,8 @@
     "timerExpireAction": "When time expires",
     "timerAutoSubmit": "Auto-submit",
     "timerVisualAlert": "Show visual alert",
+    "timerVisualAlerts": "Visual pace alerts (50% flash & final warning)",
+    "timerVisualAlertsHint": "Briefly flashes pale orange halfway through, then tints the background during the final stretch.",
     "randomSection": "Shuffling & selection",
     "shuffleQuestions": "Shuffle question order",
     "shuffleOptions": "Shuffle choices (respects pinned bottom options)",
@@ -125,6 +129,7 @@
     "allQuestionsPlaceholder": "All ({max})",
     "scoringSection": "Scoring & negative marking",
     "enableNegativeMarking": "Enable negative marking",
+    "enableNegativeMarkingHint": "Deduct points for wrong or unanswered items.",
     "correctPoints": "Points per correct answer",
     "wrongPenalty": "Penalty per wrong answer (positive value subtracted)",
     "unansweredPenalty": "Penalty for unanswered question",
@@ -143,6 +148,13 @@
     "submitExam": "Submit exam",
     "submitConfirm": "You still have {unanswered} unanswered question(s). Submit anyway?",
     "timeRemaining": "Time remaining",
+    "timerHalfwayNotice": "Halfway mark reached",
+    "timerWarningNotice": "Final stretch",
+    "pauseTimer": "Pause",
+    "resumeTimer": "Resume",
+    "pausedTitle": "Session paused",
+    "pausedBlurHint": "Question content is hidden while the timer is paused.",
+    "pausedNoBlurHint": "Countdown paused.",
     "timeExpiredAlert": "Time is up! You can still finalize your submission.",
     "shortcutsTitle": "Keyboard shortcuts",
     "shortcutsHelp": "1–9: select · Enter: validate/next · F: flag · ←/→: navigate · ↑/↓: reorder",
@@ -188,8 +200,12 @@
       "unanswered": "Unanswered"
     },
     "filterErrorsOnly": "Show errors only",
+    "filterFlaggedOnly": "Flagged ({count})",
     "showAllQuestions": "Show all questions ({count})",
     "noErrors": "No errors in this session!",
+    "noFlagged": "No flagged questions in this session.",
+    "reviewTitle": "Attempt Review",
+    "backToDetail": "Back to MCQ details",
     "submittedAnswer": "Your answer",
     "expectedAnswer": "Expected answer",
     "noAnswerGiven": "No answer provided",
@@ -216,7 +232,20 @@
     "questionsPreviewTitle": "Questions overview ({count})",
     "missedCount": "{count} missed",
     "retryAttemptErrors": "Retry {count} missed",
-    "allCorrectAttempt": "Perfect"
+    "allCorrectAttempt": "Perfect",
+    "reviewAttempt": "Review",
+    "chartFilterAll": "All attempts ({count})",
+    "chartFilterFull": "Full sessions only ({count})",
+    "sessionTypeFull": "Full ({count} Q)",
+    "sessionTypeSubset": "Subset ({count} Q)",
+    "weakSpotsTitle": "Recurring weak spots ({count})",
+    "weakSpotsHint": "Questions missed across your recorded attempts, ranked by error rate.",
+    "practiceWeakSpots": "Practice weak questions ({count})",
+    "missRateBadge": "Missed {missed}/{total} ({rate}%)",
+    "searchQuestionsPlaceholder": "Filter questions…",
+    "showAnswer": "Show answer",
+    "hideAnswer": "Hide answer",
+    "noMatchingQuestions": "No questions match your search."
   },
   "stats": {
     "title": "Global Statistics",
@@ -234,6 +263,7 @@
     "lastCol": "Last",
     "avgCol": "Average",
     "openDetail": "View details",
+    "chartHoverHint": "{count} attempts · hover a point for details",
     "empty": "Complete at least one MCQ to view your global statistics."
   },
   "settings": {
@@ -242,9 +272,12 @@
     "themeLabel": "Interface theme",
     "themeHint": "In Automatic mode, the theme follows your browser's light/dark preference.",
     "languageLabel": "Interface language",
+    "blurOnPauseLabel": "Blur questions when paused",
+    "blurOnPauseHint": "Masks question text and choices while a timed session is paused.",
     "backupTitle": "Data backup & restore",
     "backupHint": "Export your entire library (folders, subfolders, MCQs, local images, score history, and preferences) to a .zip archive or restore from a backup.",
-    "trashRetentionInfo": "Deleted MCQs are automatically kept in Trash for 30 days before permanent removal."
+    "trashRetentionInfo": "Deleted MCQs are automatically kept in Trash for 30 days before permanent removal.",
+    "openTrash": "Open Trash"
   },
   "trash": {
     "title": "Trash",

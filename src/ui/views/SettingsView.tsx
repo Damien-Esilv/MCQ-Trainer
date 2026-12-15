@@ -7,8 +7,12 @@ import { useI18n } from '../hooks/useI18n';
 
 interface SettingsViewProps {
   themePreference: ThemePreference;
+  blurOnPause: boolean;
+  trashCount: number;
   onChangeTheme: (pref: ThemePreference) => Promise<void>;
   onChangeLocale: (locale: Locale) => Promise<void>;
+  onChangeBlurOnPause: (blur: boolean) => Promise<void>;
+  onOpenTrash: () => void;
   onRestored: () => Promise<void>;
 }
 
@@ -25,8 +29,12 @@ function triggerDownload(blob: Blob, filename: string) {
 
 export function SettingsView({
   themePreference,
+  blurOnPause,
+  trashCount,
   onChangeTheme,
   onChangeLocale,
+  onChangeBlurOnPause,
+  onOpenTrash,
   onRestored,
 }: SettingsViewProps) {
   const { t, locale } = useI18n();
@@ -107,6 +115,31 @@ export function SettingsView({
         <p className="muted text-xs" style={{ margin: 0 }}>
           {t('settings.themeHint')}
         </p>
+
+        <div
+          role="switch"
+          tabIndex={0}
+          aria-checked={blurOnPause}
+          className="scoring-toggle-banner"
+          onClick={() => void onChangeBlurOnPause(!blurOnPause)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              void onChangeBlurOnPause(!blurOnPause);
+            }
+          }}
+        >
+          <div className="stack-xs" style={{ gap: '2px' }}>
+            <strong className="text-sm">{t('settings.blurOnPauseLabel')}</strong>
+            <span className="muted text-xs">{t('settings.blurOnPauseHint')}</span>
+          </div>
+          <span
+            className={`switch-pill ${blurOnPause ? 'switch-pill--on' : ''}`}
+            aria-hidden="true"
+          >
+            <span className="switch-pill-thumb" />
+          </span>
+        </div>
       </section>
 
       <section className="card stack-md">
@@ -143,11 +176,18 @@ export function SettingsView({
         </div>
       </section>
 
-      <div className="alert-banner text-sm">
-        <div className="row">
+      <div className="alert-banner text-sm row-between" style={{ flexWrap: 'wrap', gap: 'var(--space-3)' }}>
+        <div className="row" style={{ flex: 1, minWidth: '220px' }}>
           <AppIcon name="trash" size={16} />
           <span>{t('settings.trashRetentionInfo')}</span>
         </div>
+        <button type="button" className="btn btn--secondary btn--sm" onClick={onOpenTrash}>
+          <AppIcon name="trash" size={13} />
+          <span>
+            {t('settings.openTrash')}
+            {trashCount > 0 ? ` (${trashCount})` : ''}
+          </span>
+        </button>
       </div>
     </div>
   );

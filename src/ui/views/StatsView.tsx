@@ -10,6 +10,7 @@ interface StatsViewProps {
   folders: Folder[];
   attempts: Attempt[];
   onOpenQuizDetail: (quiz: Quiz) => void;
+  onReviewAttempt?: (quiz: Quiz, attempt: Attempt) => void;
 }
 
 export function StatsView({
@@ -17,6 +18,7 @@ export function StatsView({
   folders,
   attempts,
   onOpenQuizDetail,
+  onReviewAttempt,
 }: StatsViewProps) {
   const { t } = useI18n();
 
@@ -124,7 +126,19 @@ export function StatsView({
         <>
           <section className="card folder-progress-card stack-xs">
             <h2 className="config-section-title">{t('stats.globalProgression')}</h2>
-            <ScoreHistoryChart attempts={chronologicalAttempts} compact />
+            <ScoreHistoryChart
+              attempts={chronologicalAttempts}
+              compact
+              fullWidth
+              onSelectAttempt={(att) => {
+                const quiz = quizzes.find((q) => q.id === att.quizId);
+                if (quiz && onReviewAttempt) {
+                  onReviewAttempt(quiz, att);
+                } else if (quiz) {
+                  onOpenQuizDetail(quiz);
+                }
+              }}
+            />
           </section>
 
           {folderRows.length > 0 && (

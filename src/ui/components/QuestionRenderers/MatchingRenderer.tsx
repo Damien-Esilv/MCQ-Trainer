@@ -99,7 +99,7 @@ export function MatchingRenderer({
                 </div>
               ) : (
                 <div className="matching-right-area stack-xs">
-                  {selected.length > 0 && (
+                  {selected.length > 0 ? (
                     <div className="row-wrap">
                       {selected.map((rid) => {
                         const isRight = expected.includes(rid);
@@ -125,6 +125,10 @@ export function MatchingRenderer({
                         );
                       })}
                     </div>
+                  ) : (
+                    revealed && (
+                      <span className="muted text-xs">{t('results.noAnswerGiven')}</span>
+                    )
                   )}
                   {!revealed && (
                     <select
@@ -147,17 +151,19 @@ export function MatchingRenderer({
             </div>
 
             {revealed && (
-              <div className="matching-expected-row row-wrap text-xs">
+              <div className="matching-expected-row matching-row-grid text-xs">
                 <span className="muted">{t('results.expectedAnswer')} :</span>
-                {expected.length === 0 ? (
-                  <span className="muted">{t('common.none')}</span>
-                ) : (
-                  expected.map((eid) => (
-                    <span key={eid} className="badge badge--success">
-                      {rightMap.get(eid) ?? eid}
-                    </span>
-                  ))
-                )}
+                <div className="matching-right-area row-wrap">
+                  {expected.length === 0 ? (
+                    <span className="muted">{t('common.none')}</span>
+                  ) : (
+                    expected.map((eid) => (
+                      <span key={eid} className="badge badge--success">
+                        {rightMap.get(eid) ?? eid}
+                      </span>
+                    ))
+                  )}
+                </div>
               </div>
             )}
           </div>

@@ -1,6 +1,6 @@
 {
   "name": "qcm-trainer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Application web 100% locale d'entraînement aux QCM avec stockage IndexedDB et lanceurs natifs.",

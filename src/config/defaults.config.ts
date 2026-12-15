@@ -17,6 +17,7 @@ export const DEFAULT_SESSION_SETTINGS: SessionSettings = {
   globalTimerMinutes: 20,
   globalTimerAction: 'auto-submit',
   perQuestionTimerSeconds: 45,
+  timerVisualAlerts: false,
   shuffleQuestions: false,
   questionLimit: null,
   shuffleOptions: true,

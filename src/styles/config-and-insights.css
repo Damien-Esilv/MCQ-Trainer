@@ -1,0 +1,303 @@
+/* ==========================================================================
+   Config UX, graphiques avec survol, points faibles, pause & alertes timer
+   Zéro couleur en dur hors tokens.css. Zéro gradient.
+   ========================================================================== */
+
+/* Alertes visuelles adaptatives de timer */
+.app-shell[data-timer-alert='halfway'] {
+  background-color: var(--color-timer-halfway-bg);
+}
+
+.app-shell[data-timer-alert='warning'] {
+  background-color: var(--color-timer-warning-bg);
+}
+
+/* Switch pilule accessible */
+.switch-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 44px;
+  height: 24px;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface-alt);
+  flex-shrink: 0;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.switch-pill--on {
+  background-color: var(--color-primary-bg);
+  border-color: var(--color-primary-bg);
+}
+
+.switch-pill-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  transform: translateX(0);
+  transition: transform var(--transition-fast);
+}
+
+.switch-pill--on .switch-pill-thumb {
+  transform: translateX(20px);
+  border-color: transparent;
+}
+
+.scoring-toggle-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background-color: var(--color-surface-alt);
+  cursor: pointer;
+}
+
+.scoring-field--disabled {
+  opacity: 0.55;
+}
+
+.floor-toggle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 640px) {
+  .floor-toggle-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.floor-toggle-item {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+/* Graphiques SVG interactifs & infobulle */
+.score-chart-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.score-chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+@keyframes drawScoreLine {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes popScoreDot {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.score-chart-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: drawScoreLine 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.score-chart-dot-enter {
+  opacity: 0;
+  animation: popScoreDot 240ms ease-out forwards;
+}
+
+.score-chart-dot-group {
+  outline: none;
+}
+
+.score-chart-dot-group--clickable {
+  cursor: pointer;
+}
+
+.score-chart-tooltip {
+  position: absolute;
+  transform: translateX(-50%);
+  z-index: 15;
+  pointer-events: none;
+  min-width: 185px;
+  max-width: 250px;
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+
+.score-chart-pills-scroll {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+/* Lignes de tentatives cliquables sur une seule ligne */
+.attempt-row-clickable {
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.attempt-row-clickable:hover {
+  background-color: var(--color-surface-alt);
+}
+
+.attempt-cell-nowrap {
+  white-space: nowrap;
+}
+
+.attempt-inline-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+/* Pause & floutage examen */
+.exam-question-card-wrap {
+  position: relative;
+  overflow: hidden;
+}
+
+.exam-question-card-wrap--paused {
+  min-height: 240px;
+}
+
+.exam-blurred-content {
+  filter: blur(8px);
+  opacity: 0.78;
+  transform: scale(0.995);
+  pointer-events: none;
+  user-select: none;
+  transition: filter var(--transition-fast), opacity var(--transition-fast);
+}
+
+.exam-pause-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  text-align: center;
+  border-radius: var(--radius-card);
+  background-color: var(--color-pause-overlay);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.exam-pause-card {
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-card);
+  padding: var(--space-5) var(--space-6);
+  box-shadow: var(--shadow-md);
+  max-width: 380px;
+  width: 100%;
+}
+
+/* Aperçu dépliable de question dans QuizDetail */
+.detail-question-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background-color: var(--color-bg);
+  overflow: hidden;
+}
+
+.detail-question-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  background: transparent;
+  border: none;
+  text-align: left;
+  transition: background-color var(--transition-fast);
+}
+
+.detail-question-header:hover {
+  background-color: var(--color-surface-alt);
+}
+
+.detail-question-body {
+  padding: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+}
+
+/* Boutons utilitaires compacts : fondu gris rapide sans effet store */
+.btn--icon,
+.btn--icon-sm,
+.btn--icon-xs {
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.btn--icon::before,
+.btn--icon-sm::before,
+.btn--icon-xs::before {
+  content: none;
+}
+
+.btn--icon:hover:not(:disabled),
+.btn--icon-sm:hover:not(:disabled),
+.btn--icon-xs:hover:not(:disabled) {
+  background-color: var(--color-surface-alt);
+  border-color: var(--color-border);
+  color: var(--color-ink);
+}
+
+/* Badges de score intermédiaire (50-74 %) et réussite forte (>= 75 %) */
+.badge--score-mid {
+  background-color: var(--color-score-mid-bg);
+  color: var(--color-score-mid-ink);
+  border-color: var(--color-score-mid-border);
+}
+
+.badge--success-strong {
+  background-color: var(--color-success-strong-bg);
+  color: var(--color-success-strong-ink);
+  border-color: var(--color-success-strong-border);
+}
+
+/* Chiffres tabulaires fixes pour le chronomètre (aucun décalage d'une seconde à l'autre) */
+.exam-timer-digits {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  display: inline-block;
+  min-width: 5ch;
+  text-align: center;
+}

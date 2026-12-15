@@ -24,6 +24,14 @@
   --palette-success-bg: #E8F4ED;
   --palette-success-border: #9CCBB0;
 
+  --palette-score-mid-ink: #326323;
+  --palette-score-mid-bg: #F0F7E6;
+  --palette-score-mid-border: #C4DBA6;
+
+  --palette-success-strong-ink: #0E532F;
+  --palette-success-strong-bg: #C5E9D3;
+  --palette-success-strong-border: #6BB98C;
+
   --palette-error-ink: #922324;
   --palette-error-bg: #FAECEC;
   --palette-error-border: #DFACAC;
@@ -31,6 +39,9 @@
   --palette-warning-ink: #7A4F00;
   --palette-warning-bg: #FCF4E2;
   --palette-warning-border: #DEC487;
+
+  --palette-timer-halfway-bg: #FCE9CE;
+  --palette-timer-warning-bg: #FBE4C6;
 
   /* Palette Dark harmonisée (déclarée ici, activée dans themes.css) */
   --palette-dark-bg: #0D0F10;
@@ -51,6 +62,14 @@
   --palette-dark-success-bg: #14281E;
   --palette-dark-success-border: #2B5941;
 
+  --palette-dark-score-mid-ink: #9ED18B;
+  --palette-dark-score-mid-bg: #1A2617;
+  --palette-dark-score-mid-border: #3B5733;
+
+  --palette-dark-success-strong-ink: #8EEBB6;
+  --palette-dark-success-strong-bg: #17402C;
+  --palette-dark-success-strong-border: #3D9B69;
+
   --palette-dark-error-ink: #F09393;
   --palette-dark-error-bg: #2C1617;
   --palette-dark-error-border: #663132;
@@ -59,13 +78,18 @@
   --palette-dark-warning-bg: #2B2212;
   --palette-dark-warning-border: #614C24;
 
+  --palette-dark-timer-halfway-bg: #2E2110;
+  --palette-dark-timer-warning-bg: #251B0E;
+
   /* Ombres neutres très discrètes (aucun gradient) */
   --palette-shadow-sm: rgba(0, 1, 0, 0.04);
   --palette-shadow-md: rgba(0, 1, 0, 0.08);
   --palette-backdrop: rgba(0, 1, 0, 0.45);
+  --palette-pause-overlay: rgba(248, 248, 248, 0.38);
   --palette-dark-shadow-sm: rgba(0, 0, 0, 0.25);
   --palette-dark-shadow-md: rgba(0, 0, 0, 0.45);
   --palette-dark-backdrop: rgba(0, 0, 0, 0.72);
+  --palette-dark-pause-overlay: rgba(13, 15, 16, 0.56);
 
   /* Typographie */
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;

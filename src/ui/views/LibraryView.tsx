@@ -24,6 +24,7 @@ interface LibraryViewProps {
   onRefresh: () => Promise<void>;
   onSelectQuiz: (quiz: Quiz) => void;
   onOpenDetail: (quiz: Quiz) => void;
+  onReviewAttempt?: (quiz: Quiz, attempt: Attempt) => void;
 }
 
 function triggerDownload(blob: Blob, filename: string) {
@@ -44,6 +45,7 @@ export function LibraryView({
   onRefresh,
   onSelectQuiz,
   onOpenDetail,
+  onReviewAttempt,
 }: LibraryViewProps) {
   const { t } = useI18n();
   const [selectedFolder, setSelectedFolder] = useState<FolderFilter>('all');
@@ -254,7 +256,19 @@ export function LibraryView({
                   {t('library.attemptsCount', { count: selectedFolderAttempts.length })}
                 </span>
               </div>
-              <ScoreHistoryChart attempts={selectedFolderAttempts} compact />
+              <ScoreHistoryChart
+                attempts={selectedFolderAttempts}
+                compact
+                fullWidth
+                onSelectAttempt={
+                  onReviewAttempt
+                    ? (att) => {
+                        const quiz = quizzes.find((q) => q.id === att.quizId);
+                        if (quiz) onReviewAttempt(quiz, att);
+                      }
+                    : undefined
+                }
+              />
             </section>
           )}
 

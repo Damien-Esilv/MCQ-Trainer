@@ -78,33 +78,45 @@ export function FolderSidebar({
       </div>
 
       <nav className="sidebar-nav" aria-label={t('library.folders')}>
-        <button
-          type="button"
-          className={`folder-item ${selectedFolder === 'all' ? 'folder-item--active' : ''}`}
-          onClick={() => onSelectFolder('all')}
-        >
-          <span className="folder-item-main">
-            <AppIcon name="layers" size={15} />
-            <span className="folder-item-label">{t('library.allQuizzes')}</span>
-          </span>
-          <span className="badge">{quizzes.length}</span>
-        </button>
+        <div className="folder-row">
+          <div
+            className={`folder-pill ${selectedFolder === 'all' ? 'folder-pill--active' : ''}`}
+          >
+            <button
+              type="button"
+              className="folder-item-btn"
+              onClick={() => onSelectFolder('all')}
+            >
+              <AppIcon name="layers" size={15} />
+              <span className="folder-item-label">{t('library.allQuizzes')}</span>
+            </button>
+            <span className="folder-chevron-slot" aria-hidden="true" />
+            <span className="badge folder-count-badge">{quizzes.length}</span>
+          </div>
+          <span className="folder-menu-spacer" aria-hidden="true" />
+        </div>
 
-        <button
-          type="button"
-          className={`folder-item ${
-            selectedFolder === 'uncategorized' ? 'folder-item--active' : ''
-          }`}
-          onClick={() => onSelectFolder('uncategorized')}
-        >
-          <span className="folder-item-main">
-            <AppIcon name="folder" size={15} />
-            <span className="folder-item-label">{t('library.uncategorized')}</span>
-          </span>
-          <span className="badge">
-            {quizzes.filter((q) => q.folderId === null).length}
-          </span>
-        </button>
+        <div className="folder-row">
+          <div
+            className={`folder-pill ${
+              selectedFolder === 'uncategorized' ? 'folder-pill--active' : ''
+            }`}
+          >
+            <button
+              type="button"
+              className="folder-item-btn"
+              onClick={() => onSelectFolder('uncategorized')}
+            >
+              <AppIcon name="folder" size={15} />
+              <span className="folder-item-label">{t('library.uncategorized')}</span>
+            </button>
+            <span className="folder-chevron-slot" aria-hidden="true" />
+            <span className="badge folder-count-badge">
+              {quizzes.filter((q) => q.folderId === null).length}
+            </span>
+          </div>
+          <span className="folder-menu-spacer" aria-hidden="true" />
+        </div>
 
         {treeNodes.map(({ folder, depth }) => {
           if (!isVisible(folder.id)) return null;
@@ -121,35 +133,40 @@ export function FolderSidebar({
               className="folder-row"
               style={depth > 0 ? { paddingLeft: `${Math.min(depth, 4) * 18}px` } : undefined}
             >
-              <button
-                type="button"
-                className={`folder-item ${
-                  selectedFolder === folder.id ? 'folder-item--active' : ''
+              <div
+                className={`folder-pill ${
+                  selectedFolder === folder.id ? 'folder-pill--active' : ''
                 }`}
-                onClick={() => onSelectFolder(folder.id)}
-                title={folder.name}
               >
-                <span className="folder-item-main">
-                  <AppIcon name="folder" size={15} />
-                  <span className="folder-item-label">{folder.name}</span>
-                </span>
-                <span className="badge">{count}</span>
-              </button>
-
-              {hasChildren && (
                 <button
                   type="button"
-                  className="btn btn--ghost btn--icon-xs"
-                  onClick={() => toggleCollapse(folder.id)}
-                  aria-label={folder.name}
-                  aria-expanded={!isCollapsed}
+                  className="folder-item-btn"
+                  onClick={() => onSelectFolder(folder.id)}
+                  title={folder.name}
                 >
-                  <AppIcon
-                    name={isCollapsed ? 'chevronRight' : 'chevronDown'}
-                    size={13}
-                  />
+                  <AppIcon name="folder" size={15} />
+                  <span className="folder-item-label">{folder.name}</span>
                 </button>
-              )}
+
+                <span className="folder-chevron-slot">
+                  {hasChildren && (
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--icon-xs"
+                      onClick={() => toggleCollapse(folder.id)}
+                      aria-label={folder.name}
+                      aria-expanded={!isCollapsed}
+                    >
+                      <AppIcon
+                        name={isCollapsed ? 'chevronRight' : 'chevronDown'}
+                        size={13}
+                      />
+                    </button>
+                  )}
+                </span>
+
+                <span className="badge folder-count-badge">{count}</span>
+              </div>
 
               <ActionMenu
                 items={[

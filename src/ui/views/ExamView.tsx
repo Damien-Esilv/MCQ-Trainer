@@ -14,12 +14,14 @@ import type { Attempt, Quiz, UserAnswer } from '../../domain/models/quiz';
 import { generateId } from '../../storage/db';
 import { AppIcon } from '../components/AppIcon';
 import { QuestionRenderer } from '../components/QuestionRenderers/QuestionRenderer';
+import { useExamTimer } from '../hooks/useExamTimer';
 import { useI18n } from '../hooks/useI18n';
 import { useMediaUrls } from '../hooks/useMediaUrls';
 
 interface ExamViewProps {
   quiz: Quiz;
   initialState: SessionState;
+  blurOnPause: boolean;
   onQuit: () => void;
   onFinish: (attempt: Attempt, finalState: SessionState) => void;
 }
@@ -31,26 +33,18 @@ function formatTime(seconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
 }
 
-export function ExamView({ quiz, initialState, onQuit, onFinish }: ExamViewProps) {
+export function ExamView({
+  quiz,
+  initialState,
+  blurOnPause,
+  onQuit,
+  onFinish,
+}: ExamViewProps) {
   const { t } = useI18n();
   const mediaUrls = useMediaUrls(quiz);
   const [state, setState] = useState<SessionState>(initialState);
-  const [timeExpiredBanner, setTimeExpiredBanner] = useState(false);
 
-  const stateRef = useRef(state);
-  stateRef.current = state;
   const primaryActionRef = useRef<HTMLButtonElement | null>(null);
-
-  const [globalRemaining, setGlobalRemaining] = useState<number>(
-    initialState.settings.timerMode === 'global'
-      ? initialState.settings.globalTimerMinutes * 60
-      : 0
-  );
-  const [questionRemaining, setQuestionRemaining] = useState<number>(
-    initialState.settings.timerMode === 'per-question'
-      ? initialState.settings.perQuestionTimerSeconds
-      : 0
-  );
 
   const currentQuestion = state.questions[state.currentIndex];
   const total = state.questions.length;
@@ -68,60 +62,18 @@ export function ExamView({ quiz, initialState, onQuit, onFinish }: ExamViewProps
     [onFinish]
   );
 
-  const finalizeRef = useRef(finalize);
-  finalizeRef.current = finalize;
-
-  // Reset du timer par question uniquement lors du changement d'index
-  useEffect(() => {
-    if (state.settings.timerMode === 'per-question') {
-      setQuestionRemaining(state.settings.perQuestionTimerSeconds);
-    }
-  }, [state.currentIndex, state.settings.timerMode, state.settings.perQuestionTimerSeconds]);
-
-  // Tick timer stable (ne se réinitialise pas au clic sur une option)
-  useEffect(() => {
-    const timerMode = state.settings.timerMode;
-    if (timerMode === 'none' || state.finishedAttempt) return;
-
-    const timerId = window.setInterval(() => {
-      const latest = stateRef.current;
-      if (latest.finishedAttempt) return;
-
-      if (timerMode === 'global') {
-        setGlobalRemaining((prev) => {
-          if (prev <= 0) return 0;
-          if (prev === 1) {
-            if (latest.settings.globalTimerAction === 'auto-submit') {
-              queueMicrotask(() => finalizeRef.current(stateRef.current));
-            } else {
-              setTimeExpiredBanner(true);
-            }
-            return 0;
-          }
-          return prev - 1;
-        });
-      } else if (timerMode === 'per-question') {
-        const curQ = latest.questions[latest.currentIndex];
-        const revealed = curQ ? latest.revealedIds.has(curQ.id) : false;
-        if (latest.settings.correctionMode === 'training' && revealed) {
-          return;
-        }
-        setQuestionRemaining((prev) => {
-          if (prev <= 1) {
-            if (latest.currentIndex + 1 < latest.questions.length) {
-              setState((s) => goToQuestion(s, s.currentIndex + 1));
-              return latest.settings.perQuestionTimerSeconds;
-            }
-            queueMicrotask(() => finalizeRef.current(stateRef.current));
-            return 0;
-          }
-          return prev - 1;
-        });
-      }
-    }, 1000);
-
-    return () => window.clearInterval(timerId);
-  }, [state.settings.timerMode, Boolean(state.finishedAttempt)]);
+  const {
+    remainingSeconds,
+    isPaused,
+    togglePause,
+    timeExpiredBanner,
+    alertPhase,
+    halfwayFlash,
+  } = useExamTimer({
+    state,
+    setState,
+    onFinalize: finalize,
+  });
 
   const handleValidateOrNext = useCallback(() => {
     if (!currentQuestion) return;
@@ -155,6 +107,7 @@ export function ExamView({ quiz, initialState, onQuit, onFinish }: ExamViewProps
   // Raccourcis clavier globaux
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isPaused) return;
       const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
       if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
         return;
@@ -218,7 +171,7 @@ export function ExamView({ quiz, initialState, onQuit, onFinish }: ExamViewProps
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [currentQuestion, isCurrentRevealed, state, handleValidateOrNext]);
+  }, [currentQuestion, isCurrentRevealed, isPaused, state, handleValidateOrNext]);
 
   if (!currentQuestion) return null;
 
@@ -247,24 +200,33 @@ export function ExamView({ quiz, initialState, onQuit, onFinish }: ExamViewProps
 
           <div className="row-wrap">
             {state.settings.timerMode !== 'none' && (
-              <span
-                className={`badge ${
-                  (state.settings.timerMode === 'global'
-                    ? globalRemaining
-                    : questionRemaining) <= 10
-                    ? 'badge--error'
-                    : 'badge--accent'
-                }`}
-              >
-                <AppIcon name="clock" size={14} />
-                <span>
-                  {formatTime(
-                    state.settings.timerMode === 'global'
-                      ? globalRemaining
-                      : questionRemaining
+              <>
+                <span
+                  className={`badge ${
+                    remainingSeconds <= 10
+                      ? 'badge--error'
+                      : alertPhase === 'warning' || halfwayFlash
+                      ? 'badge--warning'
+                      : 'badge--accent'
+                  }`}
+                >
+                  <AppIcon name="clock" size={14} />
+                  <span className="exam-timer-digits">{formatTime(remainingSeconds)}</span>
+                  {halfwayFlash && <span>· {t('exam.timerHalfwayNotice')}</span>}
+                  {!halfwayFlash && alertPhase === 'warning' && (
+                    <span>· {t('exam.timerWarningNotice')}</span>
                   )}
                 </span>
-              </span>
+
+                <button
+                  type="button"
+                  className={`btn btn--sm ${isPaused ? 'btn--accent' : 'btn--secondary'}`}
+                  onClick={togglePause}
+                >
+                  <AppIcon name={isPaused ? 'play' : 'pause'} size={13} />
+                  <span>{isPaused ? t('exam.resumeTimer') : t('exam.pauseTimer')}</span>
+                </button>
+              </>
             )}
 
             <span className="badge">
@@ -320,34 +282,61 @@ export function ExamView({ quiz, initialState, onQuit, onFinish }: ExamViewProps
         </div>
       )}
 
-      <div className="card stack-md">
-        <QuestionRenderer
-          question={currentQuestion}
-          answer={state.answers[currentQuestion.id]}
-          cardinalityMode={state.settings.cardinalityMode}
-          revealed={isCurrentRevealed}
-          mediaUrls={mediaUrls}
-          onChange={(ans) =>
-            setState((s) => setSessionAnswer(s, currentQuestion.id, ans))
-          }
-        />
+      <div
+        className={`card stack-md exam-question-card-wrap ${
+          isPaused ? 'exam-question-card-wrap--paused' : ''
+        }`}
+      >
+        <div className={`stack-md ${isPaused && blurOnPause ? 'exam-blurred-content' : ''}`}>
+          <QuestionRenderer
+            question={currentQuestion}
+            answer={state.answers[currentQuestion.id]}
+            cardinalityMode={state.settings.cardinalityMode}
+            revealed={isCurrentRevealed}
+            mediaUrls={mediaUrls}
+            onChange={(ans) =>
+              setState((s) => setSessionAnswer(s, currentQuestion.id, ans))
+            }
+          />
 
-        {isCurrentRevealed && currentEval && (
-          <div
-            className={`alert-banner ${
-              currentEval.outcome === 'correct'
-                ? 'alert-banner--success'
-                : currentEval.outcome === 'partial'
-                ? 'alert-banner--warning'
-                : 'alert-banner--error'
-            }`}
-          >
-            <strong>
-              {t('exam.yourScore', {
-                earned: currentEval.earnedPoints,
-                max: currentEval.maxPoints,
-              })}
-            </strong>
+          {isCurrentRevealed && currentEval && (
+            <div
+              className={`alert-banner ${
+                currentEval.outcome === 'correct'
+                  ? 'alert-banner--success'
+                  : currentEval.outcome === 'partial'
+                  ? 'alert-banner--warning'
+                  : 'alert-banner--error'
+              }`}
+            >
+              <strong>
+                {t('exam.yourScore', {
+                  earned: currentEval.earnedPoints,
+                  max: currentEval.maxPoints,
+                })}
+              </strong>
+            </div>
+          )}
+        </div>
+
+        {isPaused && (
+          <div className="exam-pause-overlay" role="dialog" aria-modal="true">
+            <div className="exam-pause-card stack-md">
+              <strong style={{ fontSize: 'var(--text-lg)' }}>{t('exam.pausedTitle')}</strong>
+              <p className="muted text-sm" style={{ margin: 0 }}>
+                {blurOnPause ? t('exam.pausedBlurHint') : t('exam.pausedNoBlurHint')}
+              </p>
+              <button
+                type="button"
+                className="btn btn--primary btn--practice"
+                onClick={togglePause}
+              >
+                <span className="btn-content">
+                  <AppIcon name="play" size={15} />
+                  <span>{t('exam.resumeTimer')}</span>
+                </span>
+              </button>
+            </div>
           </div>
         )}
       </div>
