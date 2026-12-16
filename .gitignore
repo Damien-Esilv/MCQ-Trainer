@@ -13,9 +13,14 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Lanceurs générés localement (créés par install.sh / install.bat)
+# Rust / Tauri build artifacts
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Lanceurs générés localement
 *.lnk
 QCM Trainer.app/
+MCQ Trainer.app/
 
 # QCM personnels créés ou importés localement (seuls les tests et la démo src/storage/seedDemo.ts sont suivis)
 quizzes/

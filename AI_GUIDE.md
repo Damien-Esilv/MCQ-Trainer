@@ -31,7 +31,8 @@ This document defines mandatory software engineering rules for all human and AI-
 ## 5. Strict Layer Decoupling
 - **`src/domain/`**: pure TypeScript business logic — **zero React imports and zero DOM access** (`window`, `document`, `HTMLElement`).
 - **`src/parsers/`**: conversion from JSON, Markdown, and ZIP inputs into the unified domain model.
-- **`src/storage/`**: local browser persistence via `IndexedDB` (`idb`).
+- **`src/storage/`**: local disk persistence backed by Tauri (`src-tauri/src/storage.rs`).
+- **`src-tauri/`**: native Tauri v2 Rust backend for atomic JSON/binary disk persistence and native file dialogs.
 - **`src/ui/`**: React presentation components, views, and hooks.
 
 ## 6. Code Quality, Strict Typing & Testing

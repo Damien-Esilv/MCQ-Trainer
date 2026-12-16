@@ -4,12 +4,12 @@
 
 <h1>MCQ Trainer</h1>
 
-<p><strong>100% local, offline-first multiple-choice quiz trainer with native macOS & Windows launchers.</strong></p>
+<p><strong>100% local, offline-first multiple-choice quiz desktop app built with React, TypeScript, and Tauri v2.</strong></p>
 
 <p>
   <img src="https://img.shields.io/badge/React-19-000100?style=flat-square&logo=react&logoColor=white" alt="React 19" />
   <img src="https://img.shields.io/badge/TypeScript-5.7-000100?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.7" />
-  <img src="https://img.shields.io/badge/Vite-6-000100?style=flat-square&logo=vite&logoColor=white" alt="Vite 6" />
+  <img src="https://img.shields.io/badge/Tauri-2-000100?style=flat-square&logo=tauri&logoColor=white" alt="Tauri 2" />
   <img src="https://img.shields.io/badge/Vitest-3-000100?style=flat-square&logo=vitest&logoColor=white" alt="Vitest 3" />
   <img src="https://img.shields.io/badge/License-MIT-B4D2E7?style=flat-square&labelColor=000100" alt="MIT License" />
 </p>
@@ -20,13 +20,13 @@
 
 ## Highlights
 
-- **100% Local & Private** — Runs completely offline with zero accounts, zero remote servers, and zero tracking. Everything (folders, MCQs, local images, history, preferences, and 30-day trash) stays in your browser's `IndexedDB`.
+- **100% Local & Private** — Runs completely offline as a lightweight native desktop app (macOS, Windows, Linux) with zero accounts, zero remote servers, and zero tracking. Everything (folders, MCQs, local images, history, preferences, and 30-day trash) is persisted directly to disk in your OS app data directory — immune to browser cache clears and preserved across app updates.
 - **AI-to-Practice Workflow** — Copy the built-in generator prompt directly from the Import modal, paste your lecture notes into any LLM, and import the generated `.md`, `.json`, or `.zip` (with local images) by file drop or direct paste.
 - **6 Question Types** — Supports single-choice (`single` / `boolean`), multiple-choice (`multiple`, including 0-answer questions), matching (`one-to-one` & `one-to-many`), ordering, matrix grids (`single-per-row` & `multiple-per-row`), and inline cloze dropdowns (`cloze`).
 - **Rich Academic Rendering** — Safe Markdown (`marked` + `DOMPurify`), LaTeX math (`KaTeX`), syntax-highlighted code blocks (`highlight.js` + one-click copy), and local/remote images with click-to-zoom lightbox.
 - **Configurable Exam Engine** — Global or per-question timers, question/option shuffling (respecting `[pin]`/`pinToBottom`), custom negative marking, proportional or all-or-nothing scoring, training vs. exam modes, and one-click retry of missed questions.
 - **Folders, Stats & Global Backups** — Nested folders, folder & global SVG progression charts, quiz attempt history, 30-day soft-delete Trash, automatic Light/Dark system theme, EN/FR i18n, and full `.zip` backup export/import.
-- **One-Click Native Launchers** — Double-click `QCM Trainer.app` on macOS or `Launch QCM Trainer.vbs` on Windows; a zero-dependency Node server (`scripts/serve.mjs`) opens the browser and automatically shuts down when your last tab closes.
+- **Native Desktop App (macOS, Windows & Linux)** — Powered by Tauri v2 (~10–15 MB binary) with native file save dialogs and zero runtime dependency on Node.js or external browsers.
 
 ---
 
@@ -48,24 +48,31 @@
 
 ## Quick Start
 
-Only **Node.js LTS** (`>= 20`) is required (no Electron, no Docker, no Python).
+### Option 1 — Download Installer (macOS, Windows, Linux)
 
-### macOS (Apple Silicon & Intel)
+Download the latest release for your OS from **[GitHub Releases](https://github.com/Damien-Esilv/MCQ-Trainer/releases/latest)**:
+- **macOS (Apple Silicon & Intel)**: `.dmg`
+- **Windows**: `.exe` (NSIS) or `.msi`
+- **Linux**: `.AppImage` or `.deb`
 
-1. Clone or download this repository.
-2. Double-click or run the one-time installer in Terminal:
-   ```bash
-   chmod +x install.sh && ./install.sh
-   ```
-3. Double-click **`QCM Trainer.app`** at the project root (you can drag it to your Dock or `/Applications`).
+Built-in updates are supported via **Settings → Updates** (`tauri-plugin-updater`); your local data stays untouched in `data/` across upgrades.
 
-### Windows
+> **First launch note**: Because releases are not signed with paid Apple/Microsoft developer certificates, macOS may require **Right-click → Open** (and Windows **More info → Run anyway**) on first launch.
 
-1. Clone or download this repository.
-2. Double-click **`install.bat`** — installs dependencies, builds `dist/`, and creates a **`QCM Trainer`** shortcut on your Desktop.
-3. Double-click **`Launch QCM Trainer.vbs`** (or the Desktop shortcut) to launch silently in the background with no visible console window.
+### Option 2 — Build from Source
 
-> **Auto-shutdown & Multi-tab**: Closing a single tab does not stop the server if other tabs remain open. Once the last tab closes, `scripts/serve.mjs` cleanly shuts down after a short grace period.
+Requires **Node.js LTS** (`>= 20`) and **Rust** (`rustup` / `cargo`). Once built, the generated desktop bundle requires no external runtime.
+
+```bash
+npm install          # Install frontend dependencies
+npm run tauri dev    # Launch desktop app in dev mode with HMR
+npm run tauri build  # Build native macOS (.app/.dmg), Windows (.exe/.msi), or Linux (.AppImage/.deb) bundle
+```
+
+### Persistent Disk Storage Paths
+- **macOS**: `~/Library/Application Support/com.qcmtrainer.app/data/`
+- **Windows**: `%APPDATA%\com.qcmtrainer.app\data\`
+- **Linux**: `~/.local/share/com.qcmtrainer.app/data/`
 
 ---
 
@@ -88,7 +95,7 @@ Only **Node.js LTS** (`>= 20`) is required (no Electron, no Docker, no Python).
 | :--- | :--- | :--- |
 | **Markdown (`.md`)** | YAML frontmatter (`title`, `description`), `## Q1 [points:2]`, `(x)` single, `[x]` multiple (0+ answers), `[pin]`, `matching`, `ordering`, `matrix`, `cloze`, `> Explication : ...`, LaTeX, code blocks | Exact line-number errors |
 | **JSON (`.json`)** | Full `schemaVersion: "1.1"` schema with `defaultSettings`, per-question points, matching, ordering, matrix, and cloze objects | Exact JSON path errors |
-| **ZIP (`.zip`)** | Bundles `.md` or `.json` plus a local images folder stored as `Blob` entries in `IndexedDB` | Validated on import & round-trip export |
+| **ZIP (`.zip`)** | Bundles `.md` or `.json` plus a local images folder stored directly on disk in `data/media/` | Validated on import & round-trip export |
 
 ---
 
@@ -99,22 +106,18 @@ Only **Node.js LTS** (`>= 20`) is required (no Electron, no Docker, no Python).
 ├── assets/                     # README logo, main screenshots & question-types/ gallery
 ├── docs/                       # Detailed question types & syntax guide (with previews)
 ├── .github/workflows/ci.yml    # GitHub Actions CI (typecheck, Vitest, build, architecture checks)
-├── scripts/
-│   ├── serve.mjs               # Zero-dependency local server + SSE/beacon auto-shutdown
-│   └── build-launchers.mjs     # Pure-Node PNG/ICO/ICNS icon & macOS .app generator
+├── src-tauri/                  # Tauri v2 Rust backend (atomic disk persistence & native dialogs)
 ├── src/
 │   ├── assets/                 # In-app icons & assets.registry.ts
 │   ├── config/                 # defaults.config.ts (scoring, timers, shortcuts)
 │   ├── domain/                 # Pure TS models, validators, promptGenerator, quiz/scoring/randomizer engines
 │   ├── i18n/                   # EN & FR localization dictionaries (fr.json, en.json)
 │   ├── parsers/                # Markdown, JSON, ZIP & serializer/factory modules
-│   ├── storage/                # IndexedDB (idb) repositories, seed demo & backupService
+│   ├── storage/                # Tauri IPC disk repositories, seed demo & backupService
 │   ├── styles/                 # tokens.css (palette & radii), themes.css (Light/Dark), components CSS
 │   └── ui/                     # React 19 views, components & hooks
 ├── tests/                      # Vitest unit suites (parsers, validator, prompt, i18n, zip, engines)
 ├── AI_GUIDE.md                 # Engineering rules & architecture guardrails
-├── install.sh / install.bat    # One-step macOS & Windows setup scripts
-├── Launch QCM Trainer.vbs      # Windows silent launcher
 └── LICENSE                     # MIT License
 ```
 
@@ -127,8 +130,9 @@ npm install          # Install dependencies
 npm run dev          # Start Vite dev server with HMR
 npm run typecheck    # Strict TypeScript check (tsc --noEmit)
 npm test             # Run Vitest unit test suite
-npm run build        # Production build to dist/
-npm run preview      # Launch local build via scripts/serve.mjs
+npm run build        # Production frontend build to dist/
+npm run tauri dev    # Run native desktop app in development
+npm run tauri build  # Build release desktop installer/bundle
 ```
 
 ### Architecture Rules (`AI_GUIDE.md`)

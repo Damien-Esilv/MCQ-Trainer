@@ -373,4 +373,52 @@ const x = 1;
     expect(fourRes.quiz?.questions).toHaveLength(1);
     expect(fourRes.quiz?.questions[0].prompt).toContain('const x = 1;');
   });
+
+  it('parses cloze blanks containing nested LaTeX braces and pipes inside math spans', () => {
+    const mathClozeMd = `---
+title: Probability Cloze Math
+---
+
+## Q1 [cloze] [points:1.5]
+For $X \\sim \\mathcal{P}(\\lambda)$, the characteristic function is $\\varphi_X(t) =$ {=$\\exp(-\\lambda(1 - e^{it}))$ | $\\exp(\\lambda(1 - e^{it}))$ | $\\frac{\\lambda}{\\lambda - it}$}, and conditionally {=$\\mathbb{P}(A|B)$ | $|x|$ | $\\frac{\\lambda^2}{\\lambda^2 + t^2}$}, which is {=real-valued and even | purely imaginary}.
+> Explication : Nested braces like $e^{it}$ and pipes inside $A|B$ or $|x|$ must not split or truncate cloze blanks.
+`;
+    const res = parseMarkdownQuiz(mathClozeMd);
+    expect(res.errors).toEqual([]);
+    expect(res.quiz?.questions).toHaveLength(1);
+    const q = res.quiz!.questions[0];
+    expect(q.type).toBe('cloze');
+    if (q.type !== 'cloze') return;
+
+    expect(q.prompt).toContain('{{1}}');
+    expect(q.prompt).toContain('{{2}}');
+    expect(q.prompt).toContain('{{3}}');
+    expect(q.blanks['1'].options).toEqual([
+      '$\\exp(-\\lambda(1 - e^{it}))$',
+      '$\\exp(\\lambda(1 - e^{it}))$',
+      '$\\frac{\\lambda}{\\lambda - it}$',
+    ]);
+    expect(q.blanks['1'].correctOption).toBe('$\\exp(-\\lambda(1 - e^{it}))$');
+    expect(q.blanks['2'].options).toEqual([
+      '$\\mathbb{P}(A|B)$',
+      '$|x|$',
+      '$\\frac{\\lambda^2}{\\lambda^2 + t^2}$',
+    ]);
+    expect(q.blanks['2'].correctOption).toBe('$\\mathbb{P}(A|B)$');
+    expect(q.blanks['3'].options).toEqual(['real-valued and even', 'purely imaginary']);
+  });
+
+  it('reports invalid cloze options with double-brace placeholder formatting', () => {
+    const badClozeMd = `---
+title: Bad Cloze
+---
+
+## Q1 [cloze]
+Incomplete blank {=onlyOneOption}.
+`;
+    const res = parseMarkdownQuiz(badClozeMd);
+    expect(res.errors).toHaveLength(1);
+    expect(res.errors[0].message).toContain('{{1}}');
+    expect(res.errors[0].message).not.toContain('{{{{1}}}}');
+  });
 });

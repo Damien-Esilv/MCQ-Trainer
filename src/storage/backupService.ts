@@ -1,6 +1,12 @@
 import JSZip from 'jszip';
 import type { Attempt, Folder, Quiz } from '../domain/models/quiz';
-import { getDb, type StoredMedia } from './db';
+import {
+  listStoredQuizzes,
+  readCollection,
+  saveStoredQuiz,
+  writeCollection,
+} from './tauriStore';
+import { listAllMedia, saveMediaItem } from './mediaRepository';
 import { listAllPreferences } from './preferencesRepository';
 
 interface BackupPayload {
@@ -20,12 +26,11 @@ interface BackupPayload {
 }
 
 export async function exportGlobalBackupZip(): Promise<Blob> {
-  const db = await getDb();
   const [folders, quizzes, attempts, mediaItems, preferences] = await Promise.all([
-    db.getAll('folders'),
-    db.getAll('quizzes'),
-    db.getAll('attempts'),
-    db.getAll('media'),
+    readCollection<Folder[]>('folders'),
+    listStoredQuizzes(),
+    readCollection<Attempt[]>('attempts'),
+    listAllMedia(),
     listAllPreferences(),
   ]);
 
@@ -82,15 +87,30 @@ export async function importGlobalBackup(
     throw new Error('Invalid backup structure');
   }
 
-  const db = await getDb();
-  const mediaRecords: StoredMedia[] = [];
+  const [existingFolders, existingAttempts, existingPrefs] = await Promise.all([
+    readCollection<Folder[]>('folders'),
+    readCollection<Attempt[]>('attempts'),
+    listAllPreferences(),
+  ]);
+
+  const folderMap = new Map(existingFolders.map((f) => [f.id, f]));
+  for (const folder of payload.folders) folderMap.set(folder.id, folder);
+  await writeCollection('folders', Array.from(folderMap.values()));
+
+  await Promise.all(payload.quizzes.map((quiz) => saveStoredQuiz(quiz)));
+
+  if (Array.isArray(payload.attempts)) {
+    const attemptMap = new Map(existingAttempts.map((a) => [a.id, a]));
+    for (const attempt of payload.attempts) attemptMap.set(attempt.id, attempt);
+    await writeCollection('attempts', Array.from(attemptMap.values()));
+  }
 
   if (zip && Array.isArray(payload.mediaMeta)) {
     for (const meta of payload.mediaMeta) {
       const entry = zip.file(meta.archivePath);
       if (!entry) continue;
       const bytes = await entry.async('uint8array');
-      mediaRecords.push({
+      await saveMediaItem({
         id: meta.id,
         quizId: meta.quizId,
         mimeType: meta.mimeType,
@@ -100,32 +120,13 @@ export async function importGlobalBackup(
     }
   }
 
-  const tx = db.transaction(
-    ['folders', 'quizzes', 'attempts', 'media', 'preferences'],
-    'readwrite'
-  );
-
-  for (const folder of payload.folders) {
-    await tx.objectStore('folders').put(folder);
-  }
-  for (const quiz of payload.quizzes) {
-    await tx.objectStore('quizzes').put(quiz);
-  }
-  if (Array.isArray(payload.attempts)) {
-    for (const attempt of payload.attempts) {
-      await tx.objectStore('attempts').put(attempt);
-    }
-  }
-  for (const m of mediaRecords) {
-    await tx.objectStore('media').put(m);
-  }
   if (payload.preferences && typeof payload.preferences === 'object') {
-    for (const [key, value] of Object.entries(payload.preferences)) {
-      await tx.objectStore('preferences').put({ key, value });
-    }
+    await writeCollection('preferences', {
+      ...existingPrefs,
+      ...payload.preferences,
+    });
   }
 
-  await tx.done;
   return {
     quizzes: payload.quizzes.length,
     folders: payload.folders.length,

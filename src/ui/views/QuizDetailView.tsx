@@ -5,7 +5,7 @@ import {
   getRecurringWeakQuestionIds,
 } from '../../domain/engine/weakSpots';
 import { getFolderPathLabel } from '../../domain/folderTree';
-import type { Attempt, Folder, Quiz } from '../../domain/models/quiz';
+import type { Attempt, Folder, Question, Quiz } from '../../domain/models/quiz';
 import { AppIcon } from '../components/AppIcon';
 import { QuizQuestionPreviewList } from '../components/QuizQuestionPreviewList';
 import { ScoreHistoryChart } from '../components/ScoreHistoryChart';
@@ -21,6 +21,8 @@ interface QuizDetailViewProps {
   onRetryMissed: (quiz: Quiz, questionIds: string[]) => void;
   onReviewAttempt: (quiz: Quiz, attempt: Attempt) => void;
   onExport: (quiz: Quiz, format: 'json' | 'markdown' | 'zip') => void;
+  onToggleFavorite: (quiz: Quiz) => Promise<void>;
+  onUpdateQuestion: (quiz: Quiz, updatedQuestion: Question) => Promise<void>;
   onDelete: (quiz: Quiz) => void;
 }
 
@@ -33,6 +35,8 @@ export function QuizDetailView({
   onRetryMissed,
   onReviewAttempt,
   onExport,
+  onToggleFavorite,
+  onUpdateQuestion,
   onDelete,
 }: QuizDetailViewProps) {
   const { t } = useI18n();
@@ -128,6 +132,20 @@ export function QuizDetailView({
           </div>
 
           <div className="row-wrap">
+            <button
+              type="button"
+              className={`btn btn--secondary btn--sm favorite-star-btn ${
+                quiz.isFavorite ? 'favorite-star-btn--active' : ''
+              }`}
+              onClick={() => void onToggleFavorite(quiz)}
+              aria-label={quiz.isFavorite ? t('library.favoriteRemove') : t('library.favoriteAdd')}
+              title={quiz.isFavorite ? t('library.favoriteRemove') : t('library.favoriteAdd')}
+            >
+              <AppIcon name="star" size={14} filled={Boolean(quiz.isFavorite)} />
+              <span>
+                {quiz.isFavorite ? t('library.favoriteRemove') : t('library.favoriteAdd')}
+              </span>
+            </button>
             <button
               type="button"
               className="btn btn--secondary btn--sm"
@@ -356,7 +374,11 @@ export function QuizDetailView({
         </section>
       )}
 
-      <QuizQuestionPreviewList quiz={quiz} weakStats={weakStats} />
+      <QuizQuestionPreviewList
+        quiz={quiz}
+        weakStats={weakStats}
+        onUpdateQuestion={(updated) => onUpdateQuestion(quiz, updated)}
+      />
     </div>
   );
 }

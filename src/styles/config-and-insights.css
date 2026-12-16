@@ -301,3 +301,137 @@
   min-width: 5ch;
   text-align: center;
 }
+
+/* Grille séparée et compacte pour les sous-dossiers dans la bibliothèque */
+.subfolder-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-3);
+}
+
+.subfolder-grid .folder-grid-card {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+}
+
+/* Barre de granularité temporelle des graphiques */
+.chart-granularity-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+}
+
+.chart-granularity-btn {
+  border: none;
+  background: transparent;
+  color: var(--color-muted);
+  border-radius: var(--radius-pill);
+  padding: 0.18rem 0.6rem;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.chart-granularity-btn--active {
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Badge de mise à jour discret dans l'en-tête */
+.header-update-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0.3rem 0.7rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-accent-strong);
+  background-color: var(--color-accent-soft);
+  color: var(--color-ink);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.header-update-pill:hover {
+  background-color: var(--color-accent);
+}
+
+/* Bouton favori discret sur les cartes QCM */
+.quiz-card-top-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.favorite-star-btn {
+  flex-shrink: 0;
+  color: var(--color-muted);
+}
+
+.favorite-star-btn--active {
+  color: var(--color-warning-ink);
+}
+
+/* Modale de composition multi-QCM */
+.mixer-quiz-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.mixer-quiz-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background-color: var(--color-bg);
+  cursor: pointer;
+}
+
+.mixer-quiz-item--checked {
+  border-color: var(--color-accent-strong);
+  background-color: var(--color-accent-soft);
+}
+
+/* Impression / export PDF propre des fiches d'erreurs */
+.print-only-header {
+  display: none;
+}
+
+@media print {
+  .app-header,
+  .no-print {
+    display: none !important;
+  }
+
+  .app-main {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+
+  .print-only-header {
+    display: block;
+    margin-bottom: var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+    padding-bottom: var(--space-2);
+  }
+
+  .card {
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+}

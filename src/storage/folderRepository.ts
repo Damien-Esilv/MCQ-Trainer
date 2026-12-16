@@ -1,10 +1,15 @@
 import type { Folder } from '../domain/models/quiz';
 import { getDescendantFolderIds } from '../domain/folderTree';
-import { generateId, getDb } from './db';
+import {
+  generateId,
+  listStoredQuizzes,
+  readCollection,
+  saveStoredQuiz,
+  writeCollection,
+} from './tauriStore';
 
 export async function listFolders(): Promise<Folder[]> {
-  const db = await getDb();
-  const all = await db.getAll('folders');
+  const all = await readCollection<Folder[]>('folders');
   return all.sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -12,7 +17,7 @@ export async function createFolder(
   name: string,
   parentId: string | null = null
 ): Promise<Folder> {
-  const db = await getDb();
+  const all = await readCollection<Folder[]>('folders');
   const now = Date.now();
   const folder: Folder = {
     id: generateId('fld'),
@@ -21,20 +26,21 @@ export async function createFolder(
     createdAt: now,
     updatedAt: now,
   };
-  await db.put('folders', folder);
+  await writeCollection('folders', [...all, folder]);
   return folder;
 }
 
 export async function renameFolder(id: string, name: string): Promise<Folder | undefined> {
-  const db = await getDb();
-  const existing = await db.get('folders', id);
-  if (!existing) return undefined;
+  const all = await readCollection<Folder[]>('folders');
+  const idx = all.findIndex((f) => f.id === id);
+  if (idx === -1) return undefined;
   const updated: Folder = {
-    ...existing,
+    ...all[idx],
     name: name.trim(),
     updatedAt: Date.now(),
   };
-  await db.put('folders', updated);
+  all[idx] = updated;
+  await writeCollection('folders', all);
   return updated;
 }
 
@@ -42,10 +48,10 @@ export async function updateFolder(
   id: string,
   patch: { name: string; parentId: string | null }
 ): Promise<Folder | undefined> {
-  const db = await getDb();
-  const all = await db.getAll('folders');
-  const existing = all.find((f) => f.id === id);
-  if (!existing) return undefined;
+  const all = await readCollection<Folder[]>('folders');
+  const idx = all.findIndex((f) => f.id === id);
+  if (idx === -1) return undefined;
+  const existing = all[idx];
 
   let nextParent = patch.parentId;
   if (nextParent) {
@@ -61,37 +67,30 @@ export async function updateFolder(
     parentId: nextParent,
     updatedAt: Date.now(),
   };
-  await db.put('folders', updated);
+  all[idx] = updated;
+  await writeCollection('folders', all);
   return updated;
 }
 
 export async function deleteFolder(id: string): Promise<void> {
-  const db = await getDb();
-  const tx = db.transaction(['folders', 'quizzes'], 'readwrite');
-  const folderStore = tx.objectStore('folders');
-  const quizStore = tx.objectStore('quizzes');
-
-  const targetFolder = await folderStore.get(id);
+  const allFolders = await readCollection<Folder[]>('folders');
+  const targetFolder = allFolders.find((f) => f.id === id);
   const promotedParent = targetFolder?.parentId ?? null;
+  const now = Date.now();
 
-  const allFolders = await folderStore.getAll();
-  for (const folder of allFolders) {
-    if (folder.parentId === id) {
-      await folderStore.put({
-        ...folder,
-        parentId: promotedParent,
-        updatedAt: Date.now(),
-      });
-    }
-  }
+  const nextFolders = allFolders
+    .filter((f) => f.id !== id)
+    .map((folder) =>
+      folder.parentId === id
+        ? { ...folder, parentId: promotedParent, updatedAt: now }
+        : folder
+    );
+  await writeCollection('folders', nextFolders);
 
-  const allQuizzes = await quizStore.getAll();
-  for (const quiz of allQuizzes) {
-    if (quiz.folderId === id) {
-      await quizStore.put({ ...quiz, folderId: null, updatedAt: Date.now() });
-    }
-  }
-
-  await folderStore.delete(id);
-  await tx.done;
+  const allQuizzes = await listStoredQuizzes();
+  await Promise.all(
+    allQuizzes
+      .filter((quiz) => quiz.folderId === id)
+      .map((quiz) => saveStoredQuiz({ ...quiz, folderId: null, updatedAt: now }))
+  );
 }

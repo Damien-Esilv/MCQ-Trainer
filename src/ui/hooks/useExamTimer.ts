@@ -5,19 +5,32 @@ import { evaluateTimerVisualAlert } from '../../domain/engine/timerAlerts';
 interface UseExamTimerParams {
   state: SessionState;
   setState: React.Dispatch<React.SetStateAction<SessionState>>;
+  initialRemainingSeconds?: number;
   onFinalize: (targetState: SessionState) => void;
 }
 
-export function useExamTimer({ state, setState, onFinalize }: UseExamTimerParams) {
+export function useExamTimer({
+  state,
+  setState,
+  initialRemainingSeconds,
+  onFinalize,
+}: UseExamTimerParams) {
   const [paused, setPaused] = useState(false);
   const [timeExpiredBanner, setTimeExpiredBanner] = useState(false);
   const [halfwayFlash, setHalfwayFlash] = useState(false);
 
   const [globalRemaining, setGlobalRemaining] = useState<number>(
-    state.settings.timerMode === 'global' ? state.settings.globalTimerMinutes * 60 : 0
+    state.settings.timerMode === 'global'
+      ? initialRemainingSeconds ?? state.settings.globalTimerMinutes * 60
+      : 0
   );
   const [questionRemaining, setQuestionRemaining] = useState<number>(
-    state.settings.timerMode === 'per-question' ? state.settings.perQuestionTimerSeconds : 0
+    state.settings.timerMode === 'per-question'
+      ? initialRemainingSeconds ?? state.settings.perQuestionTimerSeconds
+      : 0
+  );
+  const skipInitialResetRef = useRef(
+    typeof initialRemainingSeconds === 'number' && initialRemainingSeconds > 0
   );
 
   const stateRef = useRef(state);
@@ -31,6 +44,10 @@ export function useExamTimer({ state, setState, onFinalize }: UseExamTimerParams
   // Reset du timer par question au changement d'index
   useEffect(() => {
     if (state.settings.timerMode === 'per-question') {
+      if (skipInitialResetRef.current) {
+        skipInitialResetRef.current = false;
+        return;
+      }
       setQuestionRemaining(state.settings.perQuestionTimerSeconds);
       halfwayFiredRef.current = false;
       setHalfwayFlash(false);

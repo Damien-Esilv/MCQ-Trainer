@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { getMissedQuestionIds, type SessionState } from '../../domain/engine/quizEngine';
+import { formatErrorSheetMarkdown } from '../../domain/exportErrorSheet';
 import type { Attempt, Question, Quiz, UserAnswer } from '../../domain/models/quiz';
+import { saveExportBlob } from '../../storage/tauriStore';
 import { AppIcon } from '../components/AppIcon';
 import { QuestionRenderer } from '../components/QuestionRenderers/QuestionRenderer';
 import { ScoreHistoryChart } from '../components/ScoreHistoryChart';
@@ -84,9 +86,52 @@ export function ResultsView({
     return sessionState.questions;
   }, [filterMode, sessionState.questions, evalMap, flaggedSet]);
 
+  const handleExportErrorMarkdown = async () => {
+    const md = formatErrorSheetMarkdown({
+      quizTitle: quiz.title,
+      createdAt: attempt.createdAt,
+      questions: sessionState.questions,
+      answers: sessionState.answers,
+      evaluations: attempt.evaluations,
+      labels: {
+        headingPrefix: t('results.errorSheetHeading'),
+        dateLabel: t('historyModal.date'),
+        yourAnswer: t('results.submittedAnswer'),
+        expectedAnswer: t('results.expectedAnswer'),
+        notAnswered: t('results.noAnswerGiven'),
+        emptySelection: t('results.emptySelection'),
+        explanation: t('exam.explanationTitle'),
+        scoreLabel: t('historyModal.score'),
+      },
+    });
+    const slug =
+      quiz.title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/gi, '-')
+        .replace(/^-|-$/g, '') || 'qcm';
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    await saveExportBlob(blob, `${slug}-errors.md`);
+  };
+
+  const handlePrintErrorPdf = () => {
+    setFilterMode('errors');
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        window.print();
+      });
+    });
+  };
+
   return (
     <div className="stack-lg animate-fade-in" style={{ maxWidth: '860px', margin: '0 auto' }}>
-      <div className="row-between" style={{ flexWrap: 'wrap', gap: 'var(--space-3)' }}>
+      <div className="print-only-header">
+        <h1 style={{ margin: 0 }}>{t('results.errorSheetHeading')} — {quiz.title}</h1>
+        <p className="muted text-xs" style={{ margin: 0 }}>
+          {new Date(attempt.createdAt).toLocaleString()} · {attempt.rawScore} / {attempt.maxScore} ({Math.round(attempt.percentage)}%)
+        </p>
+      </div>
+
+      <div className="row-between no-print" style={{ flexWrap: 'wrap', gap: 'var(--space-3)' }}>
         <div className="stack-xs">
           <span className="section-eyebrow">
             {isReviewOnly ? t('results.reviewTitle') : t('results.title')}
@@ -146,8 +191,8 @@ export function ResultsView({
         </div>
       </div>
 
-      {/* Actions de relance */}
-      <div className="row-wrap">
+      {/* Actions de relance & export fiche d'erreurs */}
+      <div className="row-wrap no-print">
         {missedIds.length > 0 && (
           <button
             type="button"
@@ -162,10 +207,30 @@ export function ResultsView({
           <AppIcon name="play" size={15} />
           <span>{t('results.retryAll')}</span>
         </button>
+        {missedIds.length > 0 && (
+          <>
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={() => void handleExportErrorMarkdown()}
+            >
+              <AppIcon name="download" size={15} />
+              <span>{t('results.exportErrorSheetMd')}</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={handlePrintErrorPdf}
+            >
+              <AppIcon name="copy" size={15} />
+              <span>{t('results.exportErrorSheetPdf')}</span>
+            </button>
+          </>
+        )}
       </div>
 
       {/* Historique SVG */}
-      <section className="card stack-sm">
+      <section className="card stack-sm no-print">
         <h2 style={{ margin: 0, fontSize: 'var(--text-lg)' }}>
           {t('results.historyTitle')}
         </h2>
@@ -173,7 +238,7 @@ export function ResultsView({
       </section>
 
       {/* Filtre erreurs & drapeaux */}
-      <div className="row-between" style={{ flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+      <div className="row-between no-print" style={{ flexWrap: 'wrap', gap: 'var(--space-2)' }}>
         <div className="tabs">
           <button
             type="button"

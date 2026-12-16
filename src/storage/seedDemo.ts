@@ -1,5 +1,5 @@
 import type { Quiz } from '../domain/models/quiz';
-import { generateId } from './db';
+import { generateId } from './tauriStore';
 import { createFolder, listFolders, renameFolder } from './folderRepository';
 import { getPreference, setPreference } from './preferencesRepository';
 import { listQuizzes, saveQuiz } from './quizRepository';

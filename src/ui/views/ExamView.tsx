@@ -11,7 +11,12 @@ import {
 } from '../../domain/engine/quizEngine';
 import { isAnswerProvided } from '../../domain/engine/scoringEngine';
 import type { Attempt, Quiz, UserAnswer } from '../../domain/models/quiz';
-import { generateId } from '../../storage/db';
+import {
+  clearSessionDraft,
+  saveSessionDraft,
+  serializeSessionState,
+} from '../../storage/sessionDraftRepository';
+import { generateId } from '../../storage/tauriStore';
 import { AppIcon } from '../components/AppIcon';
 import { QuestionRenderer } from '../components/QuestionRenderers/QuestionRenderer';
 import { useExamTimer } from '../hooks/useExamTimer';
@@ -21,6 +26,7 @@ import { useMediaUrls } from '../hooks/useMediaUrls';
 interface ExamViewProps {
   quiz: Quiz;
   initialState: SessionState;
+  initialRemainingSeconds?: number;
   blurOnPause: boolean;
   onQuit: () => void;
   onFinish: (attempt: Attempt, finalState: SessionState) => void;
@@ -36,6 +42,7 @@ function formatTime(seconds: number): string {
 export function ExamView({
   quiz,
   initialState,
+  initialRemainingSeconds,
   blurOnPause,
   onQuit,
   onFinish,
@@ -56,6 +63,7 @@ export function ExamView({
       if (targetState.finishedAttempt) return;
       const submitted = submitSession(targetState, generateId('att'));
       if (submitted.finishedAttempt) {
+        void clearSessionDraft();
         onFinish(submitted.finishedAttempt, submitted);
       }
     },
@@ -72,8 +80,39 @@ export function ExamView({
   } = useExamTimer({
     state,
     setState,
+    initialRemainingSeconds,
     onFinalize: finalize,
   });
+
+  const remainingRef = useRef(remainingSeconds);
+  remainingRef.current = remainingSeconds;
+
+  // Sauvegarde automatique du brouillon sur disque (sans perdre la session en fermant l'app)
+  useEffect(() => {
+    if (state.finishedAttempt) return;
+    const timer = window.setTimeout(() => {
+      void saveSessionDraft({
+        quiz,
+        session: serializeSessionState(state),
+        remainingSeconds: remainingRef.current,
+        savedAt: Date.now(),
+      });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [quiz, state]);
+
+  useEffect(() => {
+    if (state.settings.timerMode === 'none' || state.finishedAttempt) return;
+    const id = window.setInterval(() => {
+      void saveSessionDraft({
+        quiz,
+        session: serializeSessionState(state),
+        remainingSeconds: remainingRef.current,
+        savedAt: Date.now(),
+      });
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [quiz, state]);
 
   const handleValidateOrNext = useCallback(() => {
     if (!currentQuestion) return;
@@ -110,6 +149,9 @@ export function ExamView({
       if (isPaused) return;
       const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
       if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
+        return;
+      }
+      if (document.querySelector('.rich-select-popover')) {
         return;
       }
 
@@ -190,7 +232,10 @@ export function ExamView({
               type="button"
               className="btn btn--secondary btn--sm"
               onClick={() => {
-                if (window.confirm(t('exam.quitConfirm'))) onQuit();
+                if (window.confirm(t('exam.quitConfirm'))) {
+                  void clearSessionDraft();
+                  onQuit();
+                }
               }}
             >
               {t('exam.quit')}

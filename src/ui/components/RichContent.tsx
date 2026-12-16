@@ -159,7 +159,7 @@ export function RichContent({
     });
   }, [content, mediaUrls, inline, t]);
 
-  const handleClick = (e: MouseEvent<HTMLDivElement>) => {
+  const handleClick = (e: MouseEvent<HTMLElement>) => {
     const target = e.target as HTMLElement | null;
     if (!target) return;
 
@@ -184,10 +184,15 @@ export function RichContent({
     }
   };
 
+  const Tag = inline ? 'span' : 'div';
+  const rootClassName = `rich-content ${inline ? 'rich-content--inline' : ''} ${
+    className ?? ''
+  }`.trim();
+
   return (
     <>
-      <div
-        className={`rich-content ${className ?? ''}`.trim()}
+      <Tag
+        className={rootClassName}
         onClick={handleClick}
         dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
       />

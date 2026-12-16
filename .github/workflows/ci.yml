@@ -25,7 +25,7 @@ jobs:
 
       - name: Verify no local data or private artifacts committed
         run: |
-          if git ls-files | grep -E '(^(quizzes|qcm|my-quizzes|backups)/|\.DS_Store$|\.env$|.*\.lnk$|^QCM Trainer\.app/)'; then
+          if git ls-files | grep -E '(^(quizzes|qcm|my-quizzes|backups)/|\.DS_Store$|\.env$|.*\.lnk$|^(QCM|MCQ) Trainer\.app/|^src-tauri/target/)'; then
             echo "ERROR: Private or generated local files are tracked by Git!"
             exit 1
           fi

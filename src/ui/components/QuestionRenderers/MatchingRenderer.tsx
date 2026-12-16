@@ -2,6 +2,7 @@ import type { MatchingQuestion, UserAnswer } from '../../../domain/models/quiz';
 import { useI18n } from '../../hooks/useI18n';
 import { AppIcon } from '../AppIcon';
 import { RichContent } from '../RichContent';
+import { RichSelect } from '../RichSelect';
 
 interface MatchingRendererProps {
   question: MatchingQuestion;
@@ -77,25 +78,21 @@ export function MatchingRenderer({
 
               {question.matchingMode === 'one-to-one' ? (
                 <div className="matching-right-area">
-                  <select
-                    className={`select ${
-                      revealed
-                        ? isOneToOneMatch
-                          ? 'select--correct'
-                          : 'select--wrong'
-                        : ''
-                    }`}
+                  <RichSelect
+                    variant="block"
+                    status={revealed ? (isOneToOneMatch ? 'correct' : 'wrong') : 'default'}
                     disabled={revealed}
+                    allowClear
                     value={selected[0] ?? ''}
-                    onChange={(e) => updateLeftSingle(left.id, e.target.value)}
-                  >
-                    <option value="">{t('exam.matchingSelectPlaceholder')}</option>
-                    {question.rightItems.map((right) => (
-                      <option key={right.id} value={right.id}>
-                        {right.text}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder={t('exam.matchingSelectPlaceholder')}
+                    options={question.rightItems.map((right) => ({
+                      value: right.id,
+                      label: right.text,
+                    }))}
+                    mediaUrls={mediaUrls}
+                    ariaLabel={left.text}
+                    onChange={(val) => updateLeftSingle(left.id, val)}
+                  />
                 </div>
               ) : (
                 <div className="matching-right-area stack-xs">
@@ -110,7 +107,11 @@ export function MatchingRenderer({
                           : 'badge badge--accent';
                         return (
                           <span key={rid} className={badgeCls}>
-                            <span>{rightMap.get(rid) ?? rid}</span>
+                            <RichContent
+                              content={rightMap.get(rid) ?? rid}
+                              mediaUrls={mediaUrls}
+                              inline
+                            />
                             {!revealed && (
                               <button
                                 type="button"
@@ -131,20 +132,20 @@ export function MatchingRenderer({
                     )
                   )}
                   {!revealed && (
-                    <select
-                      className="select"
+                    <RichSelect
+                      variant="block"
                       value=""
-                      onChange={(e) => addLeftTarget(left.id, e.target.value)}
-                    >
-                      <option value="">{t('exam.matchingAddPlaceholder')}</option>
-                      {question.rightItems
+                      placeholder={t('exam.matchingAddPlaceholder')}
+                      options={question.rightItems
                         .filter((r) => !selected.includes(r.id))
-                        .map((right) => (
-                          <option key={right.id} value={right.id}>
-                            {right.text}
-                          </option>
-                        ))}
-                    </select>
+                        .map((right) => ({
+                          value: right.id,
+                          label: right.text,
+                        }))}
+                      mediaUrls={mediaUrls}
+                      ariaLabel={left.text}
+                      onChange={(val) => addLeftTarget(left.id, val)}
+                    />
                   )}
                 </div>
               )}
@@ -159,7 +160,11 @@ export function MatchingRenderer({
                   ) : (
                     expected.map((eid) => (
                       <span key={eid} className="badge badge--success">
-                        {rightMap.get(eid) ?? eid}
+                        <RichContent
+                          content={rightMap.get(eid) ?? eid}
+                          mediaUrls={mediaUrls}
+                          inline
+                        />
                       </span>
                     ))
                   )}

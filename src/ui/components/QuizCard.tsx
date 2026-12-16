@@ -11,6 +11,7 @@ interface QuizCardProps {
   attempts: Attempt[];
   onStart: (quiz: Quiz) => void;
   onOpenDetail: (quiz: Quiz) => void;
+  onToggleFavorite: (quiz: Quiz) => void;
   onRename: (quiz: Quiz) => void;
   onDuplicate: (quiz: Quiz) => void;
   onDelete: (quiz: Quiz) => void;
@@ -24,6 +25,7 @@ export function QuizCard({
   attempts,
   onStart,
   onOpenDetail,
+  onToggleFavorite,
   onRename,
   onDuplicate,
   onDelete,
@@ -80,16 +82,30 @@ export function QuizCard({
 
   return (
     <article className="card card--interactive quiz-card">
-      <button
-        type="button"
-        className="quiz-card-body-btn stack-xs"
-        onClick={() => onOpenDetail(quiz)}
-      >
-        <h3 className="quiz-card-title">{quiz.title}</h3>
-        {quiz.description && (
-          <p className="muted text-sm quiz-card-desc">{quiz.description}</p>
-        )}
-      </button>
+      <div className="quiz-card-top-row">
+        <button
+          type="button"
+          className="quiz-card-body-btn stack-xs"
+          onClick={() => onOpenDetail(quiz)}
+        >
+          <h3 className="quiz-card-title">{quiz.title}</h3>
+          {quiz.description && (
+            <p className="muted text-sm quiz-card-desc">{quiz.description}</p>
+          )}
+        </button>
+
+        <button
+          type="button"
+          className={`btn btn--ghost btn--icon-sm favorite-star-btn ${
+            quiz.isFavorite ? 'favorite-star-btn--active' : ''
+          }`}
+          onClick={() => onToggleFavorite(quiz)}
+          aria-label={quiz.isFavorite ? t('library.favoriteRemove') : t('library.favoriteAdd')}
+          title={quiz.isFavorite ? t('library.favoriteRemove') : t('library.favoriteAdd')}
+        >
+          <AppIcon name="star" size={15} filled={Boolean(quiz.isFavorite)} />
+        </button>
+      </div>
 
       <div className="row-wrap">
         <span className="badge badge--accent">

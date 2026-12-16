@@ -1,21 +1,28 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ASSETS } from './assets/assets.registry';
 import { DEFAULT_SESSION_SETTINGS } from './config/defaults.config';
 import { buildSessionStateFromAttempt, createSessionState, type SessionState } from './domain/engine/quizEngine';
 import type {
   Attempt,
   Folder,
+  Question,
   Quiz,
   SessionSettings,
   ThemePreference,
 } from './domain/models/quiz';
 import type { Locale } from './i18n';
-import { onDbBlocked, type TrashedQuiz } from './storage/db';
+import { triggerAutoMirrorIfEnabled } from './storage/cloudMirrorService';
+import { saveExportBlob, type TrashedQuiz } from './storage/tauriStore';
 import { listFolders } from './storage/folderRepository';
 import { listAllAttempts, listAttemptsByQuiz, saveAttempt } from './storage/historyRepository';
 import { getPreference, setPreference } from './storage/preferencesRepository';
-import { exportQuizFile, listQuizzes } from './storage/quizRepository';
+import { exportQuizFile, listQuizzes, saveQuiz, toggleQuizFavorite } from './storage/quizRepository';
 import { ensureDemoQuizSeeded } from './storage/seedDemo';
+import {
+  clearSessionDraft,
+  hydrateSessionState,
+  loadSessionDraft,
+  type SessionDraft,
+} from './storage/sessionDraftRepository';
 import {
   deleteTrashItemForever,
   emptyTrash,
@@ -23,7 +30,9 @@ import {
   moveQuizToTrash,
   restoreFromTrash,
 } from './storage/trashRepository';
-import { AppIcon } from './ui/components/AppIcon';
+import { AppHeader } from './ui/components/AppHeader';
+import { StartupModals } from './ui/components/StartupModals';
+import { useAppUpdater } from './ui/hooks/useAppUpdater';
 import { useI18n } from './ui/hooks/useI18n';
 import { ExamView } from './ui/views/ExamView';
 import { LibraryView } from './ui/views/LibraryView';
@@ -41,7 +50,7 @@ type Screen =
   | { name: 'settings' }
   | { name: 'trash' }
   | { name: 'config'; quiz: Quiz }
-  | { name: 'exam'; quiz: Quiz; session: SessionState }
+  | { name: 'exam'; quiz: Quiz; session: SessionState; initialRemainingSeconds?: number }
   | {
       name: 'results';
       quiz: Quiz;
@@ -60,30 +69,20 @@ function resolveTheme(pref: ThemePreference): 'light' | 'dark' {
   return 'light';
 }
 
-function triggerDownload(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
-
 export function App() {
   const { t, setLocale } = useI18n();
+  const updater = useAppUpdater();
   const [themePref, setThemePref] = useState<ThemePreference>('auto');
   const [blurOnPause, setBlurOnPause] = useState(true);
   const [effectiveTheme, setEffectiveTheme] = useState<'light' | 'dark'>(() =>
     resolveTheme('auto')
   );
   const [ready, setReady] = useState(false);
-  const [dbBlockedWarning, setDbBlockedWarning] = useState(false);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [trashItems, setTrashItems] = useState<TrashedQuiz[]>([]);
+  const [startupDraft, setStartupDraft] = useState<SessionDraft | null>(null);
   const [favoriteSettings, setFavoriteSettings] = useState<SessionSettings>(
     DEFAULT_SESSION_SETTINGS
   );
@@ -126,22 +125,18 @@ export function App() {
 
   useEffect(() => {
     let mounted = true;
-    const unsubBlocked = onDbBlocked(() => {
-      if (mounted) setDbBlockedWarning(true);
-    });
-    const slowTimer = window.setTimeout(() => {
-      if (mounted) setDbBlockedWarning(true);
-    }, 3500);
 
     (async () => {
       try {
         await ensureDemoQuizSeeded();
-        const [savedTheme, savedLocale, savedSettings, savedBlurOnPause] = await Promise.all([
-          getPreference<ThemePreference>('theme'),
-          getPreference<Locale>('locale'),
-          getPreference<SessionSettings>('favoriteSettings'),
-          getPreference<boolean>('blurOnPause'),
-        ]);
+        const [savedTheme, savedLocale, savedSettings, savedBlurOnPause, savedDraft] =
+          await Promise.all([
+            getPreference<ThemePreference>('theme'),
+            getPreference<Locale>('locale'),
+            getPreference<SessionSettings>('favoriteSettings'),
+            getPreference<boolean>('blurOnPause'),
+            loadSessionDraft(),
+          ]);
         if (!mounted) return;
         if (savedTheme === 'auto' || savedTheme === 'light' || savedTheme === 'dark') {
           setThemePref(savedTheme);
@@ -155,13 +150,14 @@ export function App() {
         if (typeof savedBlurOnPause === 'boolean') {
           setBlurOnPause(savedBlurOnPause);
         }
+        if (savedDraft) {
+          setStartupDraft(savedDraft);
+        }
         await refreshLibrary();
       } catch (err) {
         console.error('Initialization error:', err);
       } finally {
-        window.clearTimeout(slowTimer);
         if (mounted) {
-          setDbBlockedWarning(false);
           setReady(true);
         }
       }
@@ -169,8 +165,6 @@ export function App() {
 
     return () => {
       mounted = false;
-      window.clearTimeout(slowTimer);
-      unsubBlocked();
     };
     // Initialisation unique au montage (setLocale et refreshLibrary sont stables)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -225,16 +219,28 @@ export function App() {
     setScreen({ name: 'exam', quiz, session });
   };
 
+  const refreshAfterMutation = useCallback(async () => {
+    await refreshLibrary();
+    void triggerAutoMirrorIfEnabled();
+  }, [refreshLibrary]);
+
   const handleExamFinish = async (
     quiz: Quiz,
     attempt: Attempt,
     finalState: SessionState
   ) => {
-    await saveAttempt(attempt);
-    const [history] = await Promise.all([
-      listAttemptsByQuiz(quiz.id),
-      refreshLibrary(),
-    ]);
+    const isSyntheticSession =
+      quiz.id.startsWith('folder_review_') || quiz.id.startsWith('mix_session_');
+    let history: Attempt[] = [];
+    if (!isSyntheticSession) {
+      await saveAttempt(attempt);
+      const [loadedHistory] = await Promise.all([
+        listAttemptsByQuiz(quiz.id),
+        refreshLibrary(),
+      ]);
+      history = loadedHistory;
+    }
+    void triggerAutoMirrorIfEnabled();
     setScreen({
       name: 'results',
       quiz,
@@ -244,109 +250,45 @@ export function App() {
     });
   };
 
+  const handleUpdateQuestion = async (quiz: Quiz, updatedQuestion: Question) => {
+    const updatedQuiz: Quiz = {
+      ...quiz,
+      questions: quiz.questions.map((q) => (q.id === updatedQuestion.id ? updatedQuestion : q)),
+      updatedAt: Date.now(),
+    };
+    await saveQuiz(updatedQuiz);
+    await refreshAfterMutation();
+  };
+
   const isExamScreen = screen.name === 'exam';
   const detailQuiz =
     screen.name === 'detail' ? quizzes.find((q) => q.id === screen.quizId) : undefined;
 
   return (
     <div className="app-shell">
-      <header className="app-header">
-        <div className="app-header-inner">
-          <div className="header-left">
-            <button
-              type="button"
-              className="brand-link"
-              onClick={() => setScreen({ name: 'library' })}
-            >
-              <img src={ASSETS.brand.logo} alt="" className="brand-logo" />
-              <span className="brand-title">{t('app.name')}</span>
-            </button>
-
-            {!isExamScreen && (
-              <nav className="header-nav" aria-label={t('app.name')}>
-                <button
-                  type="button"
-                  className={`btn btn--sm ${
-                    screen.name === 'library' || screen.name === 'detail'
-                      ? 'btn--accent'
-                      : 'btn--secondary'
-                  }`}
-                  onClick={() => setScreen({ name: 'library' })}
-                >
-                  <AppIcon name="folder" size={14} />
-                  <span>{t('nav.library')}</span>
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn--sm ${
-                    screen.name === 'stats' ? 'btn--accent' : 'btn--secondary'
-                  }`}
-                  onClick={() => setScreen({ name: 'stats' })}
-                >
-                  <AppIcon name="barChart" size={14} />
-                  <span>{t('nav.stats')}</span>
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn--sm ${
-                    screen.name === 'trash' ? 'btn--accent' : 'btn--secondary'
-                  }`}
-                  onClick={() => setScreen({ name: 'trash' })}
-                >
-                  <AppIcon name="trash" size={14} />
-                  <span>
-                    {t('nav.trash')}
-                    {trashItems.length > 0 ? ` (${trashItems.length})` : ''}
-                  </span>
-                </button>
-              </nav>
-            )}
-          </div>
-
-          <div className="header-actions">
-            {!isExamScreen && (
-              <button
-                type="button"
-                className={`btn btn--icon ${
-                  screen.name === 'settings' ? 'btn--accent' : 'btn--secondary'
-                }`}
-                onClick={() => setScreen({ name: 'settings' })}
-                title={t('nav.settings')}
-                aria-label={t('nav.settings')}
-              >
-                <AppIcon name="settings" size={16} />
-              </button>
-            )}
-            <button
-              type="button"
-              className="btn btn--secondary btn--icon"
-              onClick={() => void handleToggleHeaderTheme()}
-              title={effectiveTheme === 'light' ? t('app.themeDark') : t('app.themeLight')}
-              aria-label={effectiveTheme === 'light' ? t('app.themeDark') : t('app.themeLight')}
-            >
-              <AppIcon name={effectiveTheme === 'light' ? 'moon' : 'sun'} size={16} />
-            </button>
-          </div>
-        </div>
-      </header>
+      <AppHeader
+        screenName={screen.name}
+        isExamScreen={isExamScreen}
+        trashCount={trashItems.length}
+        effectiveTheme={effectiveTheme}
+        updater={updater}
+        onNavigate={(name) => setScreen({ name } as Screen)}
+        onToggleTheme={handleToggleHeaderTheme}
+      />
 
       <main className={`app-main ${isExamScreen ? 'app-main--exam' : ''}`}>
         {!ready ? (
           <div className="stack-md">
             <p className="muted">{t('common.loading')}</p>
-            {dbBlockedWarning && (
-              <div className="alert-banner alert-banner--warning">
-                {t('app.dbBlocked')}
-              </div>
-            )}
           </div>
         ) : screen.name === 'library' ? (
           <LibraryView
             quizzes={quizzes}
             folders={folders}
             attempts={attempts}
-            onRefresh={refreshLibrary}
+            onRefresh={refreshAfterMutation}
             onSelectQuiz={(quiz) => setScreen({ name: 'config', quiz })}
+            onStartFolderReview={(reviewQuiz) => setScreen({ name: 'config', quiz: reviewQuiz })}
             onOpenDetail={(quiz) => setScreen({ name: 'detail', quizId: quiz.id })}
             onReviewAttempt={(quiz, att) => void openAttemptReview(quiz, att, 'library')}
           />
@@ -363,14 +305,19 @@ export function App() {
             onReviewAttempt={(quiz, att) => void openAttemptReview(quiz, att, 'detail')}
             onExport={async (quiz, fmt) => {
               const { blob, filename } = await exportQuizFile(quiz, fmt);
-              triggerDownload(blob, filename);
+              await saveExportBlob(blob, filename);
             }}
+            onToggleFavorite={async (quiz) => {
+              await toggleQuizFavorite(quiz.id);
+              await refreshAfterMutation();
+            }}
+            onUpdateQuestion={handleUpdateQuestion}
             onDelete={async (quiz) => {
               if (!window.confirm(t('library.deleteQuizConfirm', { title: quiz.title }))) {
                 return;
               }
               await moveQuizToTrash(quiz.id);
-              await refreshLibrary();
+              await refreshAfterMutation();
               setScreen({ name: 'library' });
             }}
           />
@@ -387,28 +334,29 @@ export function App() {
             themePreference={themePref}
             blurOnPause={blurOnPause}
             trashCount={trashItems.length}
+            updater={updater}
             onChangeTheme={handleSetTheme}
             onChangeLocale={handleSetLocale}
             onChangeBlurOnPause={handleSetBlurOnPause}
             onOpenTrash={() => setScreen({ name: 'trash' })}
-            onRestored={refreshLibrary}
+            onRestored={refreshAfterMutation}
           />
         ) : screen.name === 'trash' ? (
           <TrashView
             items={trashItems}
             onRestore={async (id) => {
               await restoreFromTrash(id);
-              await refreshLibrary();
+              await refreshAfterMutation();
             }}
             onDeleteForever={async (id, title) => {
               if (!window.confirm(t('trash.deleteForeverConfirm', { title }))) return;
               await deleteTrashItemForever(id);
-              await refreshLibrary();
+              await refreshAfterMutation();
             }}
             onEmptyTrash={async () => {
               if (!window.confirm(t('trash.emptyTrashConfirm'))) return;
               await emptyTrash();
-              await refreshLibrary();
+              await refreshAfterMutation();
             }}
           />
         ) : screen.name === 'config' ? (
@@ -422,6 +370,7 @@ export function App() {
           <ExamView
             quiz={screen.quiz}
             initialState={screen.session}
+            initialRemainingSeconds={screen.initialRemainingSeconds}
             blurOnPause={blurOnPause}
             onQuit={() => setScreen({ name: 'library' })}
             onFinish={(attempt, finalState) =>
@@ -459,13 +408,33 @@ export function App() {
             quizzes={quizzes}
             folders={folders}
             attempts={attempts}
-            onRefresh={refreshLibrary}
+            onRefresh={refreshAfterMutation}
             onSelectQuiz={(quiz) => setScreen({ name: 'config', quiz })}
+            onStartFolderReview={(reviewQuiz) => setScreen({ name: 'config', quiz: reviewQuiz })}
             onOpenDetail={(quiz) => setScreen({ name: 'detail', quizId: quiz.id })}
             onReviewAttempt={(quiz, att) => void openAttemptReview(quiz, att, 'library')}
           />
         )}
       </main>
+
+      <StartupModals
+        draft={ready && !isExamScreen ? startupDraft : null}
+        onResumeDraft={(draft) => {
+          setStartupDraft(null);
+          setScreen({
+            name: 'exam',
+            quiz: draft.quiz,
+            session: hydrateSessionState(draft.session),
+            initialRemainingSeconds: draft.remainingSeconds,
+          });
+        }}
+        onDiscardDraft={async () => {
+          setStartupDraft(null);
+          await clearSessionDraft();
+        }}
+        updater={updater}
+        allowUpdateModal={ready && !isExamScreen}
+      />
     </div>
   );
 }

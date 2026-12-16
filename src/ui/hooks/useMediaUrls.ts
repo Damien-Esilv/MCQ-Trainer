@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Quiz } from '../../domain/models/quiz';
-import { listMediaByQuiz } from '../../storage/mediaRepository';
+import { listMediaByIds } from '../../storage/mediaRepository';
 
 export function useMediaUrls(quiz: Quiz | null): Record<string, string> {
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -13,8 +13,9 @@ export function useMediaUrls(quiz: Quiz | null): Record<string, string> {
 
     let cancelled = false;
     const createdObjectUrls: string[] = [];
+    const mediaIds = Array.from(new Set(Object.values(quiz.mediaMap)));
 
-    listMediaByQuiz(quiz.id).then((items) => {
+    listMediaByIds(mediaIds).then((items) => {
       if (cancelled) return;
       const idToUrl = new Map<string, string>();
       for (const item of items) {

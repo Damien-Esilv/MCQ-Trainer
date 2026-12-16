@@ -1,4 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import {
+  aggregateAttemptsByPeriod,
+  getDefaultChartGranularity,
+  type ChartGranularity,
+} from '../../domain/engine/chartAggregation';
 import type { Attempt } from '../../domain/models/quiz';
 import { useI18n } from '../hooks/useI18n';
 import { getScoreBadgeClass } from '../utils/scoreBadge';
@@ -18,18 +23,25 @@ export function ScoreHistoryChart({
 }: ScoreHistoryChartProps) {
   const { t } = useI18n();
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [manualGranularity, setManualGranularity] = useState<ChartGranularity | null>(null);
+
+  const granularity = manualGranularity ?? getDefaultChartGranularity(attempts.length);
+  const aggregatedPoints = useMemo(
+    () => aggregateAttemptsByPeriod(attempts, granularity),
+    [attempts, granularity]
+  );
 
   if (attempts.length === 0) {
     return <p className="muted text-sm">{t('results.historyEmpty')}</p>;
   }
 
   const width = fullWidth ? 960 : compact ? 680 : 620;
-  const height = fullWidth ? 156 : compact ? 120 : 168;
+  const height = fullWidth ? 168 : compact ? 132 : 176;
   const padLeft = 52;
   const padRight = 24;
   const insetX = 36;
   const padTop = 30;
-  const padBottom = 22;
+  const padBottom = 26;
 
   const gridLeft = padLeft;
   const gridRight = width - padRight;
@@ -37,23 +49,22 @@ export function ScoreHistoryChart({
   const pointsSpan = Math.max(1, gridRight - insetX - pointsLeft);
   const plotH = height - padTop - padBottom;
 
-  const isDense = attempts.length > 12;
+  const isDense = aggregatedPoints.length > 24;
 
-  const points = attempts.map((att, idx) => {
+  const points = aggregatedPoints.map((item, idx) => {
     const x =
-      attempts.length === 1
+      aggregatedPoints.length === 1
         ? gridLeft + (gridRight - gridLeft) / 2
-        : pointsLeft + (idx / (attempts.length - 1)) * pointsSpan;
-    const clampedPct = Math.max(0, Math.min(100, att.percentage));
+        : pointsLeft + (idx / (aggregatedPoints.length - 1)) * pointsSpan;
+    const clampedPct = Math.max(0, Math.min(100, item.percentage));
     const y = padTop + plotH - (clampedPct / 100) * plotH;
-    return { x, y, idx, attempt: att };
+    return { x, y, idx, data: item };
   });
 
   const polylinePoints = points.map((p) => `${p.x},${p.y}`).join(' ');
   const hoveredPoint = hoveredIdx !== null ? points[hoveredIdx] ?? null : null;
-  const chartAnimKey = attempts.map((a) => a.id).join('-');
+  const chartAnimKey = `${granularity}-${aggregatedPoints.map((a) => a.id).join('-')}`;
 
-  // Positionner l'infobulle à l'opposé du point pour ne jamais masquer le point ni le texte %
   const tooltipStyle = hoveredPoint
     ? (() => {
         const leftPct = Math.min(82, Math.max(18, (hoveredPoint.x / width) * 100));
@@ -67,8 +78,44 @@ export function ScoreHistoryChart({
       })()
     : undefined;
 
+  const granularityOptions: Array<{ key: ChartGranularity; label: string }> = [
+    { key: 'attempt', label: t('chart.byAttempt') },
+    { key: 'day', label: t('chart.byDay') },
+    { key: 'month', label: t('chart.byMonth') },
+    { key: 'year', label: t('chart.byYear') },
+  ];
+
   return (
     <div className="stack-xs">
+      {attempts.length > 1 && (
+        <div className="row-between" style={{ flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+          <div className="chart-granularity-bar" role="tablist">
+            {granularityOptions.map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                role="tab"
+                aria-selected={granularity === opt.key}
+                className={`chart-granularity-btn ${
+                  granularity === opt.key ? 'chart-granularity-btn--active' : ''
+                }`}
+                onClick={() => {
+                  setHoveredIdx(null);
+                  setManualGranularity(opt.key);
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          {isDense && (
+            <span className="text-xs muted">
+              {t('stats.chartHoverHint', { count: aggregatedPoints.length })}
+            </span>
+          )}
+        </div>
+      )}
+
       <div className="score-chart-wrap" onMouseLeave={() => setHoveredIdx(null)}>
         {hoveredPoint && tooltipStyle && (
           <div className="score-chart-tooltip" style={tooltipStyle} role="status">
@@ -80,19 +127,21 @@ export function ScoreHistoryChart({
                   whiteSpace: 'nowrap',
                 }}
               >
-                {hoveredPoint.attempt.quizTitle}
+                {hoveredPoint.data.title}
               </strong>
               <div>
                 <span>
-                  #{hoveredPoint.idx + 1} ·{' '}
-                  <strong>{Math.round(hoveredPoint.attempt.percentage)}%</strong> (
-                  {hoveredPoint.attempt.rawScore}/{hoveredPoint.attempt.maxScore})
+                  {hoveredPoint.data.label} ·{' '}
+                  <strong>{hoveredPoint.data.percentage}%</strong>
+                  {hoveredPoint.data.count === 1
+                    ? ` (${hoveredPoint.data.rawScore}/${hoveredPoint.data.maxScore})`
+                    : ` · ${t('chart.attemptsAggregate', { count: hoveredPoint.data.count })}`}
                 </span>
               </div>
               <div className="muted">
-                {new Date(hoveredPoint.attempt.createdAt).toLocaleDateString()} ·{' '}
-                {hoveredPoint.attempt.durationSeconds}s ·{' '}
-                {t('common.questionsCount', { count: hoveredPoint.attempt.questionIds.length })}
+                {new Date(hoveredPoint.data.createdAt).toLocaleDateString()} ·{' '}
+                {hoveredPoint.data.durationSeconds}s ·{' '}
+                {t('common.questionsCount', { count: hoveredPoint.data.questionCount })}
               </div>
             </div>
           </div>
@@ -103,7 +152,7 @@ export function ScoreHistoryChart({
           viewBox={`0 0 ${width} ${height}`}
           className="score-chart-svg"
           style={{
-            maxHeight: fullWidth ? '192px' : compact ? '138px' : '196px',
+            maxHeight: fullWidth ? '204px' : compact ? '146px' : '204px',
           }}
           role="img"
           aria-label={t('results.historyTitle')}
@@ -150,31 +199,39 @@ export function ScoreHistoryChart({
           {points.map((p) => {
             const isHovered = hoveredIdx === p.idx;
             const showLabel =
-              isHovered ||
-              (!isDense &&
-                (points.length <= 8 || p.idx === 0 || p.idx === points.length - 1));
+              isHovered || !isDense || p.idx === 0 || p.idx === points.length - 1;
             const baseRadius = isDense ? 3.2 : compact ? 4.2 : 5;
             const staggerMs =
-              points.length <= 1 ? 0 : Math.min(480, Math.round((p.idx / (points.length - 1)) * 420));
+              points.length <= 1
+                ? 0
+                : Math.min(480, Math.round((p.idx / (points.length - 1)) * 420));
+
+            // Décalage vertical léger si deux points consécutifs sont proches horizontalement et verticalement
+            const prev = p.idx > 0 ? points[p.idx - 1] : null;
+            const crowdBelow =
+              prev && Math.abs(p.x - prev.x) < 42 && Math.abs(p.y - prev.y) < 16 && p.idx % 2 === 1;
+            const labelY = crowdBelow && p.y < padTop + plotH - 18 ? p.y + 18 : p.y - 10;
 
             return (
               <g
-                key={p.attempt.id}
+                key={p.data.id}
                 className={`score-chart-dot-group score-chart-dot-enter ${
-                  onSelectAttempt ? 'score-chart-dot-group--clickable' : ''
+                  p.data.attempt && onSelectAttempt ? 'score-chart-dot-group--clickable' : ''
                 }`}
                 style={{ animationDelay: `${staggerMs}ms` }}
                 tabIndex={0}
-                role={onSelectAttempt ? 'button' : undefined}
-                aria-label={`${p.attempt.quizTitle} #${p.idx + 1}: ${Math.round(p.attempt.percentage)}%`}
+                role={p.data.attempt && onSelectAttempt ? 'button' : undefined}
+                aria-label={`${p.data.title} (${p.data.label}): ${p.data.percentage}%`}
                 onMouseEnter={() => setHoveredIdx(p.idx)}
                 onFocus={() => setHoveredIdx(p.idx)}
                 onBlur={() => setHoveredIdx((curr) => (curr === p.idx ? null : curr))}
-                onClick={() => onSelectAttempt?.(p.attempt)}
+                onClick={() => {
+                  if (p.data.attempt && onSelectAttempt) onSelectAttempt(p.data.attempt);
+                }}
                 onKeyDown={(e) => {
-                  if (onSelectAttempt && (e.key === 'Enter' || e.key === ' ')) {
+                  if (p.data.attempt && onSelectAttempt && (e.key === 'Enter' || e.key === ' ')) {
                     e.preventDefault();
-                    onSelectAttempt(p.attempt);
+                    onSelectAttempt(p.data.attempt);
                   }
                 }}
               >
@@ -190,13 +247,13 @@ export function ScoreHistoryChart({
                 {showLabel && (
                   <text
                     x={p.x}
-                    y={p.y - 10}
+                    y={labelY}
                     textAnchor="middle"
                     fontSize={compact && !fullWidth ? '10' : '11'}
                     fontWeight="600"
                     fill="var(--color-ink)"
                   >
-                    {Math.round(p.attempt.percentage)}%
+                    {p.data.percentage}%
                   </text>
                 )}
               </g>
@@ -206,28 +263,22 @@ export function ScoreHistoryChart({
       </div>
 
       {!compact && (
-        <div
-          className="row-between text-xs muted"
-          style={{ flexWrap: 'wrap', gap: 'var(--space-2)' }}
-        >
-          <div className="score-chart-pills-scroll">
-            {attempts.map((a, i) => (
-              <button
-                key={a.id}
-                type="button"
-                className={`badge ${getScoreBadgeClass(a.percentage)}`}
-                style={{ cursor: onSelectAttempt ? 'pointer' : 'default' }}
-                onMouseEnter={() => setHoveredIdx(i)}
-                onMouseLeave={() => setHoveredIdx(null)}
-                onClick={() => onSelectAttempt?.(a)}
-              >
-                #{i + 1} · {Math.round(a.percentage)}%
-              </button>
-            ))}
-          </div>
-          {isDense && (
-            <span>{t('stats.chartHoverHint', { count: attempts.length })}</span>
-          )}
+        <div className="score-chart-pills-scroll">
+          {aggregatedPoints.map((pt, i) => (
+            <button
+              key={pt.id}
+              type="button"
+              className={`badge ${getScoreBadgeClass(pt.percentage)}`}
+              style={{ cursor: pt.attempt && onSelectAttempt ? 'pointer' : 'default' }}
+              onMouseEnter={() => setHoveredIdx(i)}
+              onMouseLeave={() => setHoveredIdx(null)}
+              onClick={() => {
+                if (pt.attempt && onSelectAttempt) onSelectAttempt(pt.attempt);
+              }}
+            >
+              {pt.label} · {pt.percentage}%
+            </button>
+          ))}
         </div>
       )}
     </div>

@@ -148,6 +148,71 @@ export function parseTags(
   return { id: idPart, points, kind };
 }
 
+function findMatchingClozeEnd(line: string, contentStart: number): number {
+  let braceDepth = 1;
+  for (let i = contentStart; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '\\') {
+      i += 1;
+      continue;
+    }
+    if (ch === '{') {
+      braceDepth += 1;
+    } else if (ch === '}') {
+      braceDepth -= 1;
+      if (braceDepth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+function splitClozeOptions(inner: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  let braceDepth = 0;
+  let mathDelim: '$' | '$$' | null = null;
+  let inCode = false;
+
+  for (let i = 0; i < inner.length; i += 1) {
+    const ch = inner[i];
+    if (ch === '\\') {
+      i += 1;
+      continue;
+    }
+    if (!mathDelim && ch === '`') {
+      inCode = !inCode;
+      continue;
+    }
+    if (inCode) continue;
+
+    if (ch === '$') {
+      const isDouble = inner[i + 1] === '$';
+      if (mathDelim === null) {
+        mathDelim = isDouble ? '$$' : '$';
+        if (isDouble) i += 1;
+      } else if (mathDelim === '$$' && isDouble) {
+        mathDelim = null;
+        i += 1;
+      } else if (mathDelim === '$' && !isDouble) {
+        mathDelim = null;
+      }
+      continue;
+    }
+
+    if (ch === '{') {
+      braceDepth += 1;
+    } else if (ch === '}' && braceDepth > 0) {
+      braceDepth -= 1;
+    } else if (ch === '|' && mathDelim === null && braceDepth === 0) {
+      parts.push(inner.slice(start, i));
+      start = i + 1;
+    }
+  }
+
+  parts.push(inner.slice(start));
+  return parts.map((p) => p.trim()).filter((p) => p.length > 0);
+}
+
 export function extractClozeBlanks(prompt: string): {
   normalizedPrompt: string;
   blanks: ClozeQuestion['blanks'];
@@ -163,17 +228,30 @@ export function extractClozeBlanks(prompt: string): {
       return line;
     }
     if (inFence) return line;
-    return line.replace(/\{=([^}]+)\}/g, (_, inner: string) => {
-      blankIndex += 1;
-      const parts = inner
-        .split('|')
-        .map((p) => p.trim())
-        .filter((p) => p.length > 0);
-      const id = String(blankIndex);
-      const correctOption = parts[0] ?? '';
-      blanks[id] = { options: parts, correctOption };
-      return `{{${id}}}`;
-    });
+
+    let out = '';
+    for (let i = 0; i < line.length; i += 1) {
+      if (line[i] === '`' && line.indexOf('`', i + 1) !== -1) {
+        const closeTick = line.indexOf('`', i + 1);
+        out += line.slice(i, closeTick + 1);
+        i = closeTick;
+        continue;
+      }
+      if (line[i] === '{' && line[i + 1] === '=') {
+        const braceEnd = findMatchingClozeEnd(line, i + 2);
+        if (braceEnd !== -1) {
+          blankIndex += 1;
+          const parts = splitClozeOptions(line.slice(i + 2, braceEnd));
+          const id = String(blankIndex);
+          blanks[id] = { options: parts, correctOption: parts[0] ?? '' };
+          out += `{{${id}}}`;
+          i = braceEnd;
+          continue;
+        }
+      }
+      out += line[i];
+    }
+    return out;
   });
 
   return { normalizedPrompt: processedLines.join('\n'), blanks };

@@ -3,24 +3,33 @@ import type { ExtractedZipMedia } from '../parsers/zipImporter';
 import { exportQuizAsZipBlob } from '../parsers/zipImporter';
 import { serializeQuizToJson } from '../parsers/jsonParser';
 import { serializeQuizToMarkdown } from '../parsers/markdownParser';
-import { generateId, getDb } from './db';
-import { deleteMediaByQuiz, getMediaItem, listMediaByQuiz, saveMediaItem } from './mediaRepository';
+import {
+  deleteStoredQuiz,
+  generateId,
+  getStoredQuiz,
+  listStoredQuizzes,
+  saveStoredQuiz,
+} from './tauriStore';
+import {
+  deleteMediaByQuiz,
+  getMediaItem,
+  listMediaByQuiz,
+  saveMediaItem,
+} from './mediaRepository';
 import { clearHistoryForQuiz } from './historyRepository';
 
 export async function listQuizzes(): Promise<Quiz[]> {
-  const db = await getDb();
-  const all = await db.getAll('quizzes');
+  const all = await listStoredQuizzes();
   return all.sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
 export async function getQuiz(id: string): Promise<Quiz | undefined> {
-  const db = await getDb();
-  return db.get('quizzes', id);
+  const quiz = await getStoredQuiz(id);
+  return quiz ?? undefined;
 }
 
 export async function saveQuiz(quiz: Quiz): Promise<Quiz> {
-  const db = await getDb();
-  await db.put('quizzes', quiz);
+  await saveStoredQuiz(quiz);
   return quiz;
 }
 
@@ -75,12 +84,25 @@ export async function renameQuiz(id: string, title: string): Promise<Quiz | unde
   });
 }
 
-export async function moveQuizToFolder(id: string, folderId: string | null): Promise<Quiz | undefined> {
+export async function moveQuizToFolder(
+  id: string,
+  folderId: string | null
+): Promise<Quiz | undefined> {
   const existing = await getQuiz(id);
   if (!existing) return undefined;
   return saveQuiz({
     ...existing,
     folderId,
+    updatedAt: Date.now(),
+  });
+}
+
+export async function toggleQuizFavorite(id: string): Promise<Quiz | undefined> {
+  const existing = await getQuiz(id);
+  if (!existing) return undefined;
+  return saveQuiz({
+    ...existing,
+    isFavorite: !existing.isFavorite,
     updatedAt: Date.now(),
   });
 }
@@ -123,10 +145,9 @@ export async function duplicateQuiz(id: string, copySuffix: string): Promise<Qui
 }
 
 export async function deleteQuiz(id: string): Promise<void> {
-  const db = await getDb();
-  await deleteMediaByQuiz(id);
+  await deleteMediaByQuiz(id, true);
   await clearHistoryForQuiz(id);
-  await db.delete('quizzes', id);
+  await deleteStoredQuiz(id);
 }
 
 export async function exportQuizFile(

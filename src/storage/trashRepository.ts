@@ -1,27 +1,35 @@
-import { getDb, type TrashedQuiz } from './db';
-import { listAttemptsByQuiz, clearHistoryForQuiz } from './historyRepository';
-import { listMediaByQuiz, deleteMediaByQuiz } from './mediaRepository';
+import type { Folder } from '../domain/models/quiz';
+import {
+  deleteStoredMediaFiles,
+  deleteStoredQuiz,
+  readCollection,
+  saveStoredMediaMetaBatch,
+  saveStoredQuiz,
+  writeCollection,
+  type TrashedQuiz,
+} from './tauriStore';
+import { clearHistoryForQuiz, saveAttempt } from './historyRepository';
+import { deleteMediaByQuiz, listMediaMetaByQuiz } from './mediaRepository';
+import { listAttemptsByQuiz } from './historyRepository';
 import { getQuiz } from './quizRepository';
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 export async function purgeExpiredTrash(now = Date.now()): Promise<void> {
-  const db = await getDb();
-  const items = await db.getAll('trash');
+  const items = await readCollection<TrashedQuiz[]>('trash');
   const expired = items.filter((item) => item.expiresAt <= now);
   if (expired.length === 0) return;
 
-  const tx = db.transaction('trash', 'readwrite');
-  for (const item of expired) {
-    await tx.store.delete(item.id);
-  }
-  await tx.done;
+  const expiredMediaIds = expired.flatMap((item) => item.mediaItems.map((m) => m.id));
+  await deleteStoredMediaFiles(expiredMediaIds);
+
+  const remaining = items.filter((item) => item.expiresAt > now);
+  await writeCollection('trash', remaining);
 }
 
 export async function listTrashItems(): Promise<TrashedQuiz[]> {
   await purgeExpiredTrash();
-  const db = await getDb();
-  const all = await db.getAll('trash');
+  const all = await readCollection<TrashedQuiz[]>('trash');
   return all.sort((a, b) => b.deletedAt - a.deletedAt);
 }
 
@@ -31,7 +39,7 @@ export async function moveQuizToTrash(quizId: string): Promise<TrashedQuiz | und
 
   const [attempts, mediaItems] = await Promise.all([
     listAttemptsByQuiz(quizId),
-    listMediaByQuiz(quizId),
+    listMediaMetaByQuiz(quizId),
   ]);
 
   const now = Date.now();
@@ -44,22 +52,26 @@ export async function moveQuizToTrash(quizId: string): Promise<TrashedQuiz | und
     expiresAt: now + THIRTY_DAYS_MS,
   };
 
-  const db = await getDb();
-  await db.put('trash', trashed);
-  await deleteMediaByQuiz(quizId);
+  const existingTrash = await readCollection<TrashedQuiz[]>('trash');
+  const nextTrash = existingTrash.filter((t) => t.id !== quizId);
+  nextTrash.push(trashed);
+
+  await writeCollection('trash', nextTrash);
+  await deleteMediaByQuiz(quizId, false);
   await clearHistoryForQuiz(quizId);
-  await db.delete('quizzes', quizId);
+  await deleteStoredQuiz(quizId);
 
   return trashed;
 }
 
 export async function restoreFromTrash(trashId: string): Promise<void> {
-  const db = await getDb();
-  const item = await db.get('trash', trashId);
+  const trash = await readCollection<TrashedQuiz[]>('trash');
+  const item = trash.find((t) => t.id === trashId);
   if (!item) return;
 
+  const folders = await readCollection<Folder[]>('folders');
   const folderExists = item.quiz.folderId
-    ? Boolean(await db.get('folders', item.quiz.folderId))
+    ? folders.some((f) => f.id === item.quiz.folderId)
     : false;
 
   const restoredQuiz = {
@@ -68,24 +80,34 @@ export async function restoreFromTrash(trashId: string): Promise<void> {
     updatedAt: Date.now(),
   };
 
-  const tx = db.transaction(['quizzes', 'attempts', 'media', 'trash'], 'readwrite');
-  await tx.objectStore('quizzes').put(restoredQuiz);
+  await saveStoredQuiz(restoredQuiz);
   for (const att of item.attempts) {
-    await tx.objectStore('attempts').put(att);
+    await saveAttempt(att);
   }
-  for (const media of item.mediaItems) {
-    await tx.objectStore('media').put(media);
+  if (item.mediaItems.length > 0) {
+    await saveStoredMediaMetaBatch(item.mediaItems);
   }
-  await tx.objectStore('trash').delete(trashId);
-  await tx.done;
+  await writeCollection(
+    'trash',
+    trash.filter((t) => t.id !== trashId)
+  );
 }
 
 export async function deleteTrashItemForever(trashId: string): Promise<void> {
-  const db = await getDb();
-  await db.delete('trash', trashId);
+  const trash = await readCollection<TrashedQuiz[]>('trash');
+  const target = trash.find((t) => t.id === trashId);
+  if (target) {
+    await deleteStoredMediaFiles(target.mediaItems.map((m) => m.id));
+  }
+  await writeCollection(
+    'trash',
+    trash.filter((t) => t.id !== trashId)
+  );
 }
 
 export async function emptyTrash(): Promise<void> {
-  const db = await getDb();
-  await db.clear('trash');
+  const trash = await readCollection<TrashedQuiz[]>('trash');
+  const allMediaIds = trash.flatMap((t) => t.mediaItems.map((m) => m.id));
+  await deleteStoredMediaFiles(allMediaIds);
+  await writeCollection<TrashedQuiz[]>('trash', []);
 }

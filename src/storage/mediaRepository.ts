@@ -1,26 +1,54 @@
-import { getDb, type StoredMedia } from './db';
+import {
+  deleteStoredMediaByQuiz,
+  listStoredMedia,
+  readStoredMediaBlob,
+  saveStoredMedia,
+  type StoredMedia,
+  type StoredMediaMeta,
+} from './tauriStore';
 
 export async function saveMediaItem(item: StoredMedia): Promise<void> {
-  const db = await getDb();
-  await db.put('media', item);
+  const buf = await item.blob.arrayBuffer();
+  await saveStoredMedia(
+    {
+      id: item.id,
+      quizId: item.quizId,
+      mimeType: item.mimeType,
+      filename: item.filename,
+    },
+    new Uint8Array(buf)
+  );
 }
 
 export async function getMediaItem(id: string): Promise<StoredMedia | undefined> {
-  const db = await getDb();
-  return db.get('media', id);
+  const all = await listStoredMedia();
+  const meta = all.find((item) => item.id === id);
+  if (!meta) return undefined;
+  return readStoredMediaBlob(meta);
+}
+
+export async function listMediaMetaByQuiz(quizId: string): Promise<StoredMediaMeta[]> {
+  return listStoredMedia(quizId);
 }
 
 export async function listMediaByQuiz(quizId: string): Promise<StoredMedia[]> {
-  const db = await getDb();
-  return db.getAllFromIndex('media', 'by-quizId', quizId);
+  const metas = await listStoredMedia(quizId);
+  return Promise.all(metas.map((meta) => readStoredMediaBlob(meta)));
 }
 
-export async function deleteMediaByQuiz(quizId: string): Promise<void> {
-  const db = await getDb();
-  const items = await db.getAllFromIndex('media', 'by-quizId', quizId);
-  const tx = db.transaction('media', 'readwrite');
-  for (const item of items) {
-    await tx.store.delete(item.id);
-  }
-  await tx.done;
+export async function listMediaByIds(ids: string[]): Promise<StoredMedia[]> {
+  if (ids.length === 0) return [];
+  const wanted = new Set(ids);
+  const all = await listStoredMedia();
+  const matching = all.filter((m) => wanted.has(m.id));
+  return Promise.all(matching.map((meta) => readStoredMediaBlob(meta)));
+}
+
+export async function listAllMedia(): Promise<StoredMedia[]> {
+  const metas = await listStoredMedia();
+  return Promise.all(metas.map((meta) => readStoredMediaBlob(meta)));
+}
+
+export async function deleteMediaByQuiz(quizId: string, deleteFiles = true): Promise<void> {
+  await deleteStoredMediaByQuiz(quizId, deleteFiles);
 }

@@ -4,16 +4,17 @@ interface AppIconProps {
   name: AppIconName;
   size?: number;
   className?: string;
+  filled?: boolean;
 }
 
-export function AppIcon({ name, size = 16, className }: AppIconProps) {
+export function AppIcon({ name, size = 16, className, filled = false }: AppIconProps) {
   const spec = ASSETS.icons[name];
   return (
     <svg
       width={size}
       height={size}
       viewBox={spec.viewBox}
-      fill="none"
+      fill={filled ? 'currentColor' : 'none'}
       stroke="currentColor"
       strokeWidth={2}
       strokeLinecap="round"

@@ -1,5 +1,5 @@
 import { ASSETS } from '../../assets/assets.registry';
-import type { TrashedQuiz } from '../../storage/db';
+import type { TrashedQuiz } from '../../storage/tauriStore';
 import { AppIcon } from '../components/AppIcon';
 import { useI18n } from '../hooks/useI18n';
 

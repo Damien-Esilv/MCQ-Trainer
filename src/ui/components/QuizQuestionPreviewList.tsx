@@ -4,12 +4,14 @@ import type { Question, Quiz } from '../../domain/models/quiz';
 import { useI18n } from '../hooks/useI18n';
 import { useMediaUrls } from '../hooks/useMediaUrls';
 import { AppIcon } from './AppIcon';
+import { QuestionEditorModal } from './QuestionEditorModal';
 import { QuestionRenderer } from './QuestionRenderers/QuestionRenderer';
 import { RichContent } from './RichContent';
 
 interface QuizQuestionPreviewListProps {
   quiz: Quiz;
   weakStats: Map<string, QuestionWeakSpotStat>;
+  onUpdateQuestion?: (updated: Question) => Promise<void>;
 }
 
 function getSearchableText(q: Question): string {
@@ -30,12 +32,17 @@ function formatPreviewSnippet(prompt: string): string {
   return cleaned.length > 130 ? `${cleaned.slice(0, 130)}…` : cleaned;
 }
 
-export function QuizQuestionPreviewList({ quiz, weakStats }: QuizQuestionPreviewListProps) {
+export function QuizQuestionPreviewList({
+  quiz,
+  weakStats,
+  onUpdateQuestion,
+}: QuizQuestionPreviewListProps) {
   const { t } = useI18n();
   const mediaUrls = useMediaUrls(quiz);
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showAnswerMap, setShowAnswerMap] = useState<Record<string, boolean>>({});
+  const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
 
   const indexedQuestions = useMemo(
     () => quiz.questions.map((q, idx) => ({ question: q, index: idx + 1 })),
@@ -114,7 +121,17 @@ export function QuizQuestionPreviewList({ quiz, weakStats }: QuizQuestionPreview
 
                 {isOpen && (
                   <div className="detail-question-body stack-md">
-                    <div className="row" style={{ justifyContent: 'flex-end' }}>
+                    <div className="row" style={{ justifyContent: 'flex-end', gap: 'var(--space-2)' }}>
+                      {onUpdateQuestion && (
+                        <button
+                          type="button"
+                          className="btn btn--secondary btn--sm"
+                          onClick={() => setEditingQuestion(question)}
+                        >
+                          <AppIcon name="edit" size={13} />
+                          <span>{t('editor.editButton')}</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="btn btn--secondary btn--sm"
@@ -152,6 +169,15 @@ export function QuizQuestionPreviewList({ quiz, weakStats }: QuizQuestionPreview
             );
           })}
         </div>
+      )}
+
+      {onUpdateQuestion && (
+        <QuestionEditorModal
+          question={editingQuestion}
+          mediaUrls={mediaUrls}
+          onClose={() => setEditingQuestion(null)}
+          onSave={onUpdateQuestion}
+        />
       )}
     </section>
   );

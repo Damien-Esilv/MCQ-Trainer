@@ -1,6 +1,7 @@
 import type { ClozeQuestion, UserAnswer } from '../../../domain/models/quiz';
 import { useI18n } from '../../hooks/useI18n';
 import { RichContent } from '../RichContent';
+import { RichSelect } from '../RichSelect';
 
 interface ClozeRendererProps {
   question: ClozeQuestion;
@@ -52,32 +53,26 @@ export function ClozeRenderer({
 
           const selected = values[blankId] ?? '';
           const isCorrect = selected === blank.correctOption;
-
-          let selectCls = 'cloze-inline-select';
-          if (revealed) {
-            selectCls += isCorrect
-              ? ' cloze-inline-select--correct'
-              : ' cloze-inline-select--wrong';
-          }
+          const status = revealed ? (isCorrect ? 'correct' : 'wrong') : 'default';
 
           return (
-            <span key={idx} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <select
-                className={selectCls}
+            <span key={idx} className="cloze-blank-slot">
+              <RichSelect
+                variant="inline"
+                status={status}
                 disabled={revealed}
+                allowClear
                 value={selected}
-                onChange={(e) => handleSelect(blankId, e.target.value)}
-                aria-label={`#${blankId}`}
-              >
-                <option value="">{t('exam.clozeSelectPlaceholder')}</option>
-                {blank.options.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
+                placeholder={t('exam.clozeSelectPlaceholder')}
+                options={blank.options.map((opt) => ({ value: opt, label: opt }))}
+                mediaUrls={mediaUrls}
+                ariaLabel={`#${blankId}`}
+                onChange={(val) => handleSelect(blankId, val)}
+              />
               {revealed && !isCorrect && (
-                <span className="badge badge--success">{blank.correctOption}</span>
+                <span className="badge badge--success">
+                  <RichContent content={blank.correctOption} mediaUrls={mediaUrls} inline />
+                </span>
               )}
             </span>
           );

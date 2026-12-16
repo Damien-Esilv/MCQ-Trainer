@@ -163,35 +163,169 @@
   font-weight: 600;
 }
 
-.cloze-inline-select {
-  display: inline-block;
+.cloze-blank-slot {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  vertical-align: middle;
+}
+
+/* Sélecteur enrichi (Cloze & Matching avec LaTeX/Markdown) */
+.rich-select-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background-color: var(--color-surface);
+  border: 1.5px solid var(--color-border);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.rich-select-trigger--block {
+  width: 100%;
+  min-height: 2.35rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: var(--radius-control);
+}
+
+.rich-select-trigger--inline {
   width: auto;
   min-width: 130px;
+  max-width: 100%;
   margin: 0 var(--space-1);
   padding: 0.2rem 0.65rem;
   border-radius: var(--radius-pill);
-  border: 1.5px solid var(--color-accent-strong);
-  background-color: var(--color-surface);
-  font-size: var(--text-sm);
+  border-color: var(--color-accent-strong);
   font-weight: 600;
-  vertical-align: baseline;
+  line-height: 1.35;
 }
 
-.cloze-inline-select--correct {
+.rich-select-trigger:not(:disabled):hover {
+  border-color: var(--color-border-strong);
+}
+
+.rich-select-trigger:focus-visible {
+  outline: 2px solid var(--color-accent-strong);
+  outline-offset: 1px;
+}
+
+.rich-select-trigger:disabled {
+  cursor: default;
+}
+
+.rich-select-trigger--correct {
   border-color: var(--color-success-border);
   background-color: var(--color-success-bg);
   color: var(--color-success-ink);
 }
 
-.cloze-inline-select--wrong {
+.rich-select-trigger--wrong {
   border-color: var(--color-error-border);
   background-color: var(--color-error-bg);
   color: var(--color-error-ink);
 }
 
+.rich-select-value {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.rich-select-placeholder {
+  color: var(--color-muted);
+  font-weight: 500;
+}
+
+.rich-select-chevron {
+  flex-shrink: 0;
+  color: var(--color-muted);
+  transition: transform var(--transition-fast);
+}
+
+.rich-select-chevron--open {
+  transform: rotate(180deg);
+}
+
+.rich-select-popover {
+  position: fixed;
+  z-index: 115;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: fadeInOnly 120ms ease-out;
+}
+
+.rich-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.rich-select-option:hover {
+  background-color: var(--color-surface-alt);
+}
+
+.rich-select-option--selected {
+  background-color: var(--color-accent-soft);
+  font-weight: 600;
+}
+
+.rich-select-option--clear {
+  color: var(--color-muted);
+  border-bottom: 1px solid var(--color-border);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  margin-bottom: 2px;
+}
+
+.rich-select-option-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rich-select-option-check {
+  flex-shrink: 0;
+  color: var(--color-accent-strong);
+  display: inline-flex;
+  align-items: center;
+}
+
 /* Rich Content & Code */
 .rich-content {
   word-break: break-word;
+}
+
+.rich-content--inline {
+  display: inline;
+}
+
+.badge .rich-content--inline .katex {
+  font-size: 1em;
 }
 
 .rich-content > :first-child { margin-top: 0; }

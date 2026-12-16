@@ -1,0 +1,47 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "MCQ Trainer",
+  "version": "1.1.1",
+  "identifier": "com.qcmtrainer.app",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "MCQ Trainer",
+        "width": 1240,
+        "height": 840,
+        "minWidth": 900,
+        "minHeight": 620,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQzNkU0MkI5QzdEMTkyQjYKUldTMmt0SEh1VUp1UTFtK1BrVVdSZWo5R2JvdmwwRkZEaFdPOXgwLzVuUnN3TnBzQTAzYXMrTi8K",
+      "endpoints": [
+        "https://github.com/Damien-Esilv/MCQ-Trainer/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}

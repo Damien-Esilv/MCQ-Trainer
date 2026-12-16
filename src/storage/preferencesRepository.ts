@@ -1,22 +1,16 @@
-import { getDb } from './db';
+import { readCollection, writeCollection } from './tauriStore';
 
 export async function getPreference<T>(key: string): Promise<T | undefined> {
-  const db = await getDb();
-  const record = await db.get('preferences', key);
-  return record ? (record.value as T) : undefined;
+  const prefs = await readCollection<Record<string, unknown>>('preferences');
+  return key in prefs ? (prefs[key] as T) : undefined;
 }
 
 export async function setPreference<T>(key: string, value: T): Promise<void> {
-  const db = await getDb();
-  await db.put('preferences', { key, value });
+  const prefs = await readCollection<Record<string, unknown>>('preferences');
+  prefs[key] = value;
+  await writeCollection('preferences', prefs);
 }
 
 export async function listAllPreferences(): Promise<Record<string, unknown>> {
-  const db = await getDb();
-  const items = await db.getAll('preferences');
-  const out: Record<string, unknown> = {};
-  for (const item of items) {
-    out[item.key] = item.value;
-  }
-  return out;
+  return readCollection<Record<string, unknown>>('preferences');
 }

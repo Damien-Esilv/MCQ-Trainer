@@ -5,7 +5,7 @@ import { useI18n } from '../hooks/useI18n';
 import { ActionMenu } from './ActionMenu';
 import { AppIcon } from './AppIcon';
 
-export type FolderFilter = 'all' | 'uncategorized' | string;
+export type FolderFilter = 'all' | 'favorites' | 'uncategorized' | string;
 
 interface FolderSidebarProps {
   folders: Folder[];
@@ -99,6 +99,32 @@ export function FolderSidebar({
         <div className="folder-row">
           <div
             className={`folder-pill ${
+              selectedFolder === 'favorites' ? 'folder-pill--active' : ''
+            }`}
+          >
+            <button
+              type="button"
+              className="folder-item-btn"
+              onClick={() => onSelectFolder('favorites')}
+            >
+              <AppIcon
+                name="star"
+                size={15}
+                filled={quizzes.some((q) => q.isFavorite)}
+              />
+              <span className="folder-item-label">{t('library.favorites')}</span>
+            </button>
+            <span className="folder-chevron-slot" aria-hidden="true" />
+            <span className="badge folder-count-badge">
+              {quizzes.filter((q) => q.isFavorite).length}
+            </span>
+          </div>
+          <span className="folder-menu-spacer" aria-hidden="true" />
+        </div>
+
+        <div className="folder-row">
+          <div
+            className={`folder-pill ${
               selectedFolder === 'uncategorized' ? 'folder-pill--active' : ''
             }`}
           >
@@ -107,7 +133,7 @@ export function FolderSidebar({
               className="folder-item-btn"
               onClick={() => onSelectFolder('uncategorized')}
             >
-              <AppIcon name="folder" size={15} />
+              <AppIcon name="inbox" size={15} />
               <span className="folder-item-label">{t('library.uncategorized')}</span>
             </button>
             <span className="folder-chevron-slot" aria-hidden="true" />

@@ -1,29 +1,29 @@
 import type { Attempt } from '../domain/models/quiz';
-import { getDb } from './db';
+import { readCollection, writeCollection } from './tauriStore';
 
 export async function listAttemptsByQuiz(quizId: string): Promise<Attempt[]> {
-  const db = await getDb();
-  const items = await db.getAllFromIndex('attempts', 'by-quizId', quizId);
-  return items.sort((a, b) => a.createdAt - b.createdAt);
+  const items = await readCollection<Attempt[]>('attempts');
+  return items
+    .filter((item) => item.quizId === quizId)
+    .sort((a, b) => a.createdAt - b.createdAt);
 }
 
 export async function listAllAttempts(): Promise<Attempt[]> {
-  const db = await getDb();
-  const items = await db.getAll('attempts');
+  const items = await readCollection<Attempt[]>('attempts');
   return items.sort((a, b) => b.createdAt - a.createdAt);
 }
 
 export async function saveAttempt(attempt: Attempt): Promise<void> {
-  const db = await getDb();
-  await db.put('attempts', attempt);
+  const items = await readCollection<Attempt[]>('attempts');
+  const next = items.filter((item) => item.id !== attempt.id);
+  next.push(attempt);
+  await writeCollection('attempts', next);
 }
 
 export async function clearHistoryForQuiz(quizId: string): Promise<void> {
-  const db = await getDb();
-  const items = await db.getAllFromIndex('attempts', 'by-quizId', quizId);
-  const tx = db.transaction('attempts', 'readwrite');
-  for (const item of items) {
-    await tx.store.delete(item.id);
+  const items = await readCollection<Attempt[]>('attempts');
+  const next = items.filter((item) => item.quizId !== quizId);
+  if (next.length !== items.length) {
+    await writeCollection('attempts', next);
   }
-  await tx.done;
 }

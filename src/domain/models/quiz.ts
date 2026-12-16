@@ -112,6 +112,7 @@ export interface Quiz {
   title: string;
   description: string;
   folderId: string | null;
+  isFavorite?: boolean;
   defaultSettings?: Partial<SessionSettings>;
   questions: Question[];
   mediaMap?: Record<string, string>;
