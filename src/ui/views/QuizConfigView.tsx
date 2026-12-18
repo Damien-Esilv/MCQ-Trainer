@@ -85,6 +85,55 @@ export function QuizConfigView({
           <span className="badge badge--accent">
             {t('common.questionsCount', { count: quiz.questions.length })}
           </span>
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            onClick={() =>
+              setSettings((p) => ({
+                ...p,
+                correctionMode: 'training',
+                timerMode: 'none',
+                questionLimit: null,
+                negativeMarking: { ...p.negativeMarking, enabled: false },
+              }))
+            }
+          >
+            {t('config.presetTraining')}
+          </button>
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            onClick={() =>
+              setSettings((p) => ({
+                ...p,
+                correctionMode: 'training',
+                timerMode: 'none',
+                shuffleQuestions: true,
+                questionLimit: Math.min(10, quiz.questions.length),
+              }))
+            }
+          >
+            {t('config.presetSprint')}
+          </button>
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            onClick={() =>
+              setSettings((p) => ({
+                ...p,
+                correctionMode: 'exam',
+                timerMode: 'global',
+                globalTimerMinutes: Math.max(5, Math.ceil(quiz.questions.length * 1.2)),
+                globalTimerAction: 'auto-submit',
+                timerVisualAlerts: true,
+                shuffleQuestions: true,
+                shuffleOptions: true,
+                questionLimit: null,
+              }))
+            }
+          >
+            {t('config.presetStrictExam')}
+          </button>
         </div>
       </div>
 

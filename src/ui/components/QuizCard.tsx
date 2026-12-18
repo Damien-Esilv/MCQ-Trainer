@@ -1,41 +1,44 @@
-import { flattenFolderTree } from '../../domain/folderTree';
-import type { Attempt, Folder, Quiz } from '../../domain/models/quiz';
+import { useState, type DragEvent } from 'react';
+import type { Attempt, Quiz } from '../../domain/models/quiz';
 import { useI18n } from '../hooks/useI18n';
 import { getScoreBadgeClass } from '../utils/scoreBadge';
 import { ActionMenu, type ActionMenuItem } from './ActionMenu';
 import { AppIcon } from './AppIcon';
+import { QUIZ_DRAG_MIME } from './FolderBreadcrumb';
 
 interface QuizCardProps {
   quiz: Quiz;
-  folders: Folder[];
+  folderPathLabel: string | null;
   attempts: Attempt[];
   onStart: (quiz: Quiz) => void;
   onOpenDetail: (quiz: Quiz) => void;
+  onSelectFolder?: (folderId: string | null) => void;
   onToggleFavorite: (quiz: Quiz) => void;
   onRename: (quiz: Quiz) => void;
   onDuplicate: (quiz: Quiz) => void;
+  onMoveRequest: (quiz: Quiz) => void;
   onDelete: (quiz: Quiz) => void;
-  onMoveFolder: (quizId: string, folderId: string | null) => void;
   onExport: (quiz: Quiz, format: 'json' | 'markdown' | 'zip') => void;
 }
 
 export function QuizCard({
   quiz,
-  folders,
+  folderPathLabel,
   attempts,
   onStart,
   onOpenDetail,
+  onSelectFolder,
   onToggleFavorite,
   onRename,
   onDuplicate,
+  onMoveRequest,
   onDelete,
-  onMoveFolder,
   onExport,
 }: QuizCardProps) {
   const { t } = useI18n();
+  const [dragging, setDragging] = useState(false);
   const last = attempts[0];
   const hasMedia = Boolean(quiz.mediaMap && Object.keys(quiz.mediaMap).length > 0);
-  const folderNodes = flattenFolderTree(folders);
 
   const menuItems: ActionMenuItem[] = [
     {
@@ -52,6 +55,11 @@ export function QuizCard({
       label: t('common.duplicate'),
       icon: 'duplicate',
       onClick: () => onDuplicate(quiz),
+    },
+    {
+      label: t('library.moveToFolder'),
+      icon: 'folder',
+      onClick: () => onMoveRequest(quiz),
     },
     {
       label: t('library.exportJson'),
@@ -80,8 +88,19 @@ export function QuizCard({
     },
   ];
 
+  const handleDragStart = (e: DragEvent<HTMLElement>) => {
+    e.dataTransfer.setData(QUIZ_DRAG_MIME, quiz.id);
+    e.dataTransfer.effectAllowed = 'move';
+    setDragging(true);
+  };
+
   return (
-    <article className="card card--interactive quiz-card">
+    <article
+      className={`card card--interactive quiz-card ${dragging ? 'quiz-card--dragging' : ''}`}
+      draggable
+      onDragStart={handleDragStart}
+      onDragEnd={() => setDragging(false)}
+    >
       <div className="quiz-card-top-row">
         <button
           type="button"
@@ -123,10 +142,15 @@ export function QuizCard({
             {t('library.attemptsCount', { count: attempts.length })}
           </span>
         )}
+        {quiz.tags?.map((tag) => (
+          <span key={tag} className="badge">
+            #{tag}
+          </span>
+        ))}
       </div>
 
       <div className="quiz-card-footer">
-        <div className="row-between">
+        <div className="row-between" style={{ gap: 'var(--space-2)' }}>
           <button
             type="button"
             className="btn btn--primary btn--practice"
@@ -136,20 +160,18 @@ export function QuizCard({
             <span>{t('library.start')}</span>
           </button>
 
-          <div className="row" style={{ gap: 'var(--space-2)' }}>
-            <select
-              className="select text-xs quiz-card-folder-select"
-              value={quiz.folderId ?? ''}
-              aria-label={t('library.moveToFolder')}
-              onChange={(e) => onMoveFolder(quiz.id, e.target.value || null)}
+          <div className="row" style={{ gap: 'var(--space-2)', minWidth: 0 }}>
+            <button
+              type="button"
+              className="quiz-folder-badge"
+              title={folderPathLabel ?? t('library.uncategorized')}
+              onClick={() => onSelectFolder?.(quiz.folderId)}
             >
-              <option value="">{t('library.uncategorized')}</option>
-              {folderNodes.map((n) => (
-                <option key={n.folder.id} value={n.folder.id}>
-                  {n.pathLabel}
-                </option>
-              ))}
-            </select>
+              <AppIcon name={quiz.folderId ? 'folder' : 'inbox'} size={12} />
+              <span className="quiz-folder-badge-text">
+                {folderPathLabel ?? t('library.uncategorized')}
+              </span>
+            </button>
             <ActionMenu items={menuItems} />
           </div>
         </div>

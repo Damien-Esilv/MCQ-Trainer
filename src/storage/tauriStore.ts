@@ -85,9 +85,8 @@ export async function saveExportBlob(blob: Blob, filename: string): Promise<bool
   });
   if (!targetPath) return false;
   const buf = await blob.arrayBuffer();
-  await invoke('export_write_file', {
-    path: targetPath,
-    bytes: Array.from(new Uint8Array(buf)),
+  await invoke('export_write_file', new Uint8Array(buf), {
+    headers: { 'x-target-path': encodeURIComponent(targetPath) },
   });
   return true;
 }

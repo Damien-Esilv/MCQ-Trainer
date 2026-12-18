@@ -1,6 +1,16 @@
 import { useMemo } from 'react';
-import { flattenFolderTree, getDescendantFolderIds, getFolderPathLabel } from '../../domain/folderTree';
-import type { Attempt, Folder, Quiz } from '../../domain/models/quiz';
+import {
+  buildActivityHeatmap,
+  computeAccuracyByQuestionType,
+  computeAvgSecondsPerQuestion,
+  computeStudyStreak,
+} from '../../domain/engine/studyInsights';
+import {
+  flattenFolderTree,
+  getDescendantFolderIds,
+  getFolderPathLabel,
+} from '../../domain/folderTree';
+import type { Attempt, Folder, QuestionType, Quiz } from '../../domain/models/quiz';
 import { AppIcon } from '../components/AppIcon';
 import { ScoreHistoryChart } from '../components/ScoreHistoryChart';
 import { useI18n } from '../hooks/useI18n';
@@ -12,6 +22,15 @@ interface StatsViewProps {
   onOpenQuizDetail: (quiz: Quiz) => void;
   onReviewAttempt?: (quiz: Quiz, attempt: Attempt) => void;
 }
+
+const TYPE_LABEL_KEY: Record<QuestionType, string> = {
+  single: 'exam.types.single',
+  multiple: 'exam.types.multiple',
+  matching: 'exam.types.matchingSingle',
+  ordering: 'exam.types.ordering',
+  matrix: 'exam.types.matrixSingle',
+  cloze: 'exam.types.cloze',
+};
 
 export function StatsView({
   quizzes,
@@ -37,6 +56,14 @@ export function StatsView({
     const sum = attempts.reduce((acc, a) => acc + a.percentage, 0);
     return Math.round(sum / attempts.length);
   }, [attempts]);
+
+  const streak = useMemo(() => computeStudyStreak(attempts), [attempts]);
+  const heatmapDays = useMemo(() => buildActivityHeatmap(attempts, 24), [attempts]);
+  const accuracyByType = useMemo(
+    () => computeAccuracyByQuestionType(quizzes, attempts),
+    [quizzes, attempts]
+  );
+  const avgSecPerQuestion = useMemo(() => computeAvgSecondsPerQuestion(attempts), [attempts]);
 
   const quizRows = useMemo(() => {
     return quizzes.map((quiz) => {
@@ -114,6 +141,21 @@ export function StatsView({
             {mins}m {secs}s
           </strong>
         </div>
+        <div className="card stack-xs">
+          <span className="text-xs muted">{t('stats.currentStreak')}</span>
+          <strong style={{ fontSize: 'var(--text-2xl)' }}>
+            {t('stats.streakDays', { count: streak.currentStreak })}
+          </strong>
+          <span className="text-xs muted">
+            {t('stats.bestStreak', { count: streak.bestStreak })}
+          </span>
+        </div>
+        <div className="card stack-xs">
+          <span className="text-xs muted">{t('stats.avgTimePerQuestion')}</span>
+          <strong style={{ fontSize: 'var(--text-2xl)' }}>
+            {avgSecPerQuestion !== null ? `${avgSecPerQuestion}s` : '—'}
+          </strong>
+        </div>
       </div>
 
       {attempts.length === 0 ? (
@@ -124,6 +166,65 @@ export function StatsView({
         </div>
       ) : (
         <>
+          <div className="config-grid-2">
+            <section className="card stack-sm">
+              <div className="row-between">
+                <h2 className="config-section-title">{t('stats.activityHeatmapTitle')}</h2>
+                <span className="badge">
+                  {t('stats.activeDaysBadge', { count: streak.activeDaysCount })}
+                </span>
+              </div>
+              <div className="heatmap-wrap">
+                <div className="heatmap-grid" role="img" aria-label={t('stats.activityHeatmapTitle')}>
+                  {heatmapDays.map((day) => (
+                    <span
+                      key={day.dateKey}
+                      className={`heatmap-cell ${day.level > 0 ? `heatmap-cell--l${day.level}` : ''}`}
+                      title={`${day.dateKey}: ${day.count} ${t('stats.questionsUnit')}`}
+                    />
+                  ))}
+                </div>
+              </div>
+              <p className="muted text-xs" style={{ margin: 0 }}>
+                {t('stats.activityHeatmapHint')}
+              </p>
+            </section>
+
+            <section className="card stack-sm">
+              <h2 className="config-section-title">{t('stats.accuracyByTypeTitle')}</h2>
+              {accuracyByType.length === 0 ? (
+                <p className="muted text-sm" style={{ margin: 0 }}>
+                  {t('stats.empty')}
+                </p>
+              ) : (
+                <div className="stack-xs">
+                  {accuracyByType.map((row) => (
+                    <div key={row.type} className="row" style={{ gap: 'var(--space-2)' }}>
+                      <span className="text-xs" style={{ width: '132px', flexShrink: 0 }}>
+                        {t(TYPE_LABEL_KEY[row.type])}
+                      </span>
+                      <div className="type-bar-track">
+                        <div className="type-bar-fill" style={{ width: `${row.accuracyPct}%` }} />
+                      </div>
+                      <span
+                        className="text-xs"
+                        style={{
+                          minWidth: '98px',
+                          whiteSpace: 'nowrap',
+                          textAlign: 'right',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <strong>{row.accuracyPct}%</strong>{' '}
+                        <span className="muted">({row.correct}/{row.total})</span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+
           <section className="card folder-progress-card stack-xs">
             <h2 className="config-section-title">{t('stats.globalProgression')}</h2>
             <ScoreHistoryChart

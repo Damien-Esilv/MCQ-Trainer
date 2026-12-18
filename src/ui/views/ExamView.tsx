@@ -9,8 +9,7 @@ import {
   toggleSessionFlag,
   type SessionState,
 } from '../../domain/engine/quizEngine';
-import { isAnswerProvided } from '../../domain/engine/scoringEngine';
-import type { Attempt, Quiz, UserAnswer } from '../../domain/models/quiz';
+import type { Attempt, Quiz } from '../../domain/models/quiz';
 import {
   clearSessionDraft,
   saveSessionDraft,
@@ -18,7 +17,11 @@ import {
 } from '../../storage/sessionDraftRepository';
 import { generateId } from '../../storage/tauriStore';
 import { AppIcon } from '../components/AppIcon';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ExamNavigatorBar } from '../components/ExamNavigatorBar';
+import { Modal } from '../components/Modal';
 import { QuestionRenderer } from '../components/QuestionRenderers/QuestionRenderer';
+import { useExamShortcuts } from '../hooks/useExamShortcuts';
 import { useExamTimer } from '../hooks/useExamTimer';
 import { useI18n } from '../hooks/useI18n';
 import { useMediaUrls } from '../hooks/useMediaUrls';
@@ -50,6 +53,8 @@ export function ExamView({
   const { t } = useI18n();
   const mediaUrls = useMediaUrls(quiz);
   const [state, setState] = useState<SessionState>(initialState);
+  const [confirmAction, setConfirmAction] = useState<'quit' | 'submit' | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const primaryActionRef = useRef<HTMLButtonElement | null>(null);
 
@@ -136,84 +141,24 @@ export function ExamView({
     }
     if (!isTraining) {
       const unanswered = countUnanswered(state);
-      if (unanswered > 0 && !window.confirm(t('exam.submitConfirm', { unanswered }))) {
+      if (unanswered > 0) {
+        setConfirmAction('submit');
         return;
       }
     }
     finalize(state);
-  }, [currentQuestion, isTraining, isCurrentRevealed, state, total, t, finalize]);
+  }, [currentQuestion, isTraining, isCurrentRevealed, state, total, finalize]);
 
-  // Raccourcis clavier globaux
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isPaused) return;
-      const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
-      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
-        return;
-      }
-      if (document.querySelector('.rich-select-popover')) {
-        return;
-      }
-
-      if (e.key >= '1' && e.key <= '9' && currentQuestion && !isCurrentRevealed) {
-        if (currentQuestion.type === 'single' || currentQuestion.type === 'multiple') {
-          const opt = currentQuestion.options[Number(e.key) - 1];
-          if (!opt) return;
-          e.preventDefault();
-          const renderAsSingle =
-            state.settings.cardinalityMode === 'force-single' ||
-            (state.settings.cardinalityMode === 'per-question' &&
-              currentQuestion.type === 'single');
-          const prev = state.answers[currentQuestion.id];
-          const prevIds = prev?.type === 'choice' ? prev.selectedOptionIds : [];
-          let nextAnswer: UserAnswer;
-          if (renderAsSingle) {
-            nextAnswer = { type: 'choice', selectedOptionIds: [opt.id] };
-          } else {
-            const nextIds = prevIds.includes(opt.id)
-              ? prevIds.filter((id) => id !== opt.id)
-              : [...prevIds, opt.id];
-            nextAnswer = {
-              type: 'choice',
-              selectedOptionIds: nextIds,
-              explicitEmpty: nextIds.length === 0 ? true : undefined,
-            };
-          }
-          setState((s) => setSessionAnswer(s, currentQuestion.id, nextAnswer));
-        }
-        return;
-      }
-
-      if (e.key === 'f' || e.key === 'F') {
-        if (currentQuestion) {
-          e.preventDefault();
-          setState((s) => toggleSessionFlag(s, currentQuestion.id));
-        }
-        return;
-      }
-
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setState((s) => goToQuestion(s, s.currentIndex - 1));
-        return;
-      }
-
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setState((s) => goToQuestion(s, s.currentIndex + 1));
-        return;
-      }
-
-      if (e.key === 'Enter') {
-        if (activeTag === 'BUTTON') return;
-        e.preventDefault();
-        handleValidateOrNext();
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [currentQuestion, isCurrentRevealed, isPaused, state, handleValidateOrNext]);
+  useExamShortcuts({
+    state,
+    setState,
+    currentQuestion,
+    isCurrentRevealed,
+    isPaused,
+    onValidateOrNext: handleValidateOrNext,
+    onTogglePause: togglePause,
+    onToggleShortcutsHelp: () => setShortcutsOpen((prev) => !prev),
+  });
 
   if (!currentQuestion) return null;
 
@@ -231,12 +176,7 @@ export function ExamView({
             <button
               type="button"
               className="btn btn--secondary btn--sm"
-              onClick={() => {
-                if (window.confirm(t('exam.quitConfirm'))) {
-                  void clearSessionDraft();
-                  onQuit();
-                }
-              }}
+              onClick={() => setConfirmAction('quit')}
             >
               {t('exam.quit')}
             </button>
@@ -297,29 +237,10 @@ export function ExamView({
         </div>
       </div>
 
-      <div className="pill-nav" aria-label={t('exam.navigatorLabel')}>
-        {state.questions.map((q, idx) => {
-          const answered = isAnswerProvided(q, state.answers[q.id]);
-          const flagged = state.flaggedIds.has(q.id);
-          const isCurrent = idx === state.currentIndex;
-
-          let cls = 'pill-step';
-          if (isCurrent) cls += ' pill-step--current';
-          else if (flagged) cls += ' pill-step--flagged';
-          else if (answered) cls += ' pill-step--answered';
-
-          return (
-            <button
-              key={q.id}
-              type="button"
-              className={cls}
-              onClick={() => setState((s) => goToQuestion(s, idx))}
-            >
-              {idx + 1}
-            </button>
-          );
-        })}
-      </div>
+      <ExamNavigatorBar
+        state={state}
+        onSelectIndex={(idx) => setState((s) => goToQuestion(s, idx))}
+      />
 
       {timeExpiredBanner && (
         <div className="alert-banner alert-banner--warning" role="status">
@@ -445,10 +366,8 @@ export function ExamView({
               className="btn btn--accent"
               onClick={() => {
                 const unanswered = countUnanswered(state);
-                if (
-                  unanswered > 0 &&
-                  !window.confirm(t('exam.submitConfirm', { unanswered }))
-                ) {
+                if (unanswered > 0) {
+                  setConfirmAction('submit');
                   return;
                 }
                 finalize(state);
@@ -461,9 +380,48 @@ export function ExamView({
       </div>
 
       <div className="row text-xs muted" style={{ justifyContent: 'center' }}>
-        <AppIcon name="keyboard" size={14} />
-        <span>{t('exam.shortcutsHelp')}</span>
+        <button
+          type="button"
+          className="btn btn--ghost btn--sm muted"
+          onClick={() => setShortcutsOpen(true)}
+        >
+          <AppIcon name="keyboard" size={14} />
+          <span>{t('exam.shortcutsHelp')}</span>
+        </button>
       </div>
+
+      <ConfirmDialog
+        open={confirmAction !== null}
+        title={confirmAction === 'quit' ? t('exam.quit') : t('exam.submitExam')}
+        message={
+          confirmAction === 'quit'
+            ? t('exam.quitConfirm')
+            : t('exam.submitConfirm', { unanswered: countUnanswered(state) })
+        }
+        danger={confirmAction === 'quit'}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => {
+          const act = confirmAction;
+          setConfirmAction(null);
+          if (act === 'quit') {
+            void clearSessionDraft();
+            onQuit();
+          } else if (act === 'submit') {
+            finalize(state);
+          }
+        }}
+      />
+
+      <Modal
+        open={shortcutsOpen}
+        title={t('exam.shortcutsTitle')}
+        onClose={() => setShortcutsOpen(false)}
+        maxWidth="460px"
+      >
+        <div className="stack-xs text-sm">
+          <p style={{ margin: 0 }}>{t('exam.shortcutsModalBody')}</p>
+        </div>
+      </Modal>
     </div>
   );
 }

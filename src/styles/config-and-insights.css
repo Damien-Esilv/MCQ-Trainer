@@ -377,7 +377,7 @@
 }
 
 .favorite-star-btn--active {
-  color: var(--color-warning-ink);
+  color: var(--palette-dark-warning-ink);
 }
 
 /* Modale de composition multi-QCM */

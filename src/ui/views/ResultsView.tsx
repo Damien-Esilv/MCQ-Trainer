@@ -1,11 +1,15 @@
 import { useMemo, useState } from 'react';
 import { getMissedQuestionIds, type SessionState } from '../../domain/engine/quizEngine';
+import { computeScoreDelta } from '../../domain/engine/studyInsights';
 import { formatErrorSheetMarkdown } from '../../domain/exportErrorSheet';
+import { buildRemediationAiPrompt } from '../../domain/remediationPrompt';
 import type { Attempt, Question, Quiz, UserAnswer } from '../../domain/models/quiz';
 import { saveExportBlob } from '../../storage/tauriStore';
 import { AppIcon } from '../components/AppIcon';
+import { QuestionEditorModal } from '../components/QuestionEditorModal';
 import { QuestionRenderer } from '../components/QuestionRenderers/QuestionRenderer';
 import { ScoreHistoryChart } from '../components/ScoreHistoryChart';
+import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl';
 import { useI18n } from '../hooks/useI18n';
 import { useMediaUrls } from '../hooks/useMediaUrls';
 
@@ -16,6 +20,7 @@ interface ResultsViewProps {
   historyAttempts: Attempt[];
   isReviewOnly?: boolean;
   backLabel?: string;
+  onUpdateQuestion?: (updated: Question) => Promise<void>;
   onRetryMissed: (missedIds: string[]) => void;
   onRetryAll: () => void;
   onBackToLibrary: () => void;
@@ -55,6 +60,7 @@ export function ResultsView({
   historyAttempts,
   isReviewOnly = false,
   backLabel,
+  onUpdateQuestion,
   onRetryMissed,
   onRetryAll,
   onBackToLibrary,
@@ -62,6 +68,17 @@ export function ResultsView({
   const { t } = useI18n();
   const mediaUrls = useMediaUrls(quiz);
   const [filterMode, setFilterMode] = useState<'all' | 'errors' | 'flagged'>('all');
+  const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
+  const [remediationCopied, setRemediationCopied] = useState(false);
+
+  const scoreDelta = useMemo(
+    () => computeScoreDelta(attempt, historyAttempts),
+    [attempt, historyAttempts]
+  );
+  const avgSecPerQ = useMemo(() => {
+    const qCount = sessionState.questions.length;
+    return qCount > 0 ? Math.round(attempt.durationSeconds / qCount) : null;
+  }, [attempt.durationSeconds, sessionState.questions.length]);
 
   const missedIds = useMemo(() => getMissedQuestionIds(attempt), [attempt]);
   const flaggedSet = useMemo(
@@ -113,6 +130,25 @@ export function ResultsView({
     await saveExportBlob(blob, `${slug}-errors.md`);
   };
 
+  const handleCopyRemediationPrompt = async () => {
+    const missedSet = new Set(missedIds);
+    const missedQs = sessionState.questions.filter((q) => missedSet.has(q.id));
+    if (missedQs.length === 0) return;
+    const prompt = buildRemediationAiPrompt(quiz.title, missedQs);
+    await navigator.clipboard?.writeText(prompt);
+    setRemediationCopied(true);
+    window.setTimeout(() => setRemediationCopied(false), 2400);
+  };
+
+  const filterOptions: SegmentedOption<'all' | 'errors' | 'flagged'>[] = useMemo(
+    () => [
+      { value: 'all', label: t('results.showAllQuestions', { count: sessionState.questions.length }) },
+      { value: 'errors', label: `${t('results.filterErrorsOnly')} (${missedIds.length})` },
+      { value: 'flagged', label: t('results.filterFlaggedOnly', { count: flaggedSet.size }) },
+    ],
+    [t, sessionState.questions.length, missedIds.length, flaggedSet.size]
+  );
+
   const handlePrintErrorPdf = () => {
     setFilterMode('errors');
     window.requestAnimationFrame(() => {
@@ -161,9 +197,20 @@ export function ResultsView({
 
         <div className="card stack-xs">
           <span className="text-xs muted">{t('results.percentLabel')}</span>
-          <strong style={{ fontSize: 'var(--text-2xl)' }}>
-            {Math.round(attempt.percentage)}%
-          </strong>
+          <div className="row" style={{ gap: 'var(--space-2)' }}>
+            <strong style={{ fontSize: 'var(--text-2xl)' }}>
+              {Math.round(attempt.percentage)}%
+            </strong>
+            {scoreDelta !== null && (
+              <span
+                className={`badge ${
+                  scoreDelta > 0 ? 'badge--success' : scoreDelta < 0 ? 'badge--error' : ''
+                }`}
+              >
+                {scoreDelta > 0 ? `+${scoreDelta}%` : `${scoreDelta}%`}
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="card stack-xs">
@@ -171,6 +218,11 @@ export function ResultsView({
           <strong style={{ fontSize: 'var(--text-2xl)' }}>
             {Math.floor(attempt.durationSeconds / 60)}m {attempt.durationSeconds % 60}s
           </strong>
+          {avgSecPerQ !== null && (
+            <span className="text-xs muted">
+              {t('results.avgPerQuestion', { seconds: avgSecPerQ })}
+            </span>
+          )}
         </div>
 
         <div className="card stack-xs">
@@ -225,6 +277,18 @@ export function ResultsView({
               <AppIcon name="copy" size={15} />
               <span>{t('results.exportErrorSheetPdf')}</span>
             </button>
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={() => void handleCopyRemediationPrompt()}
+            >
+              <AppIcon name={remediationCopied ? 'check' : 'sparkles'} size={15} />
+              <span>
+                {remediationCopied
+                  ? t('results.remediationPromptCopied')
+                  : t('results.copyRemediationPrompt')}
+              </span>
+            </button>
           </>
         )}
       </div>
@@ -237,31 +301,13 @@ export function ResultsView({
         <ScoreHistoryChart attempts={historyAttempts} fullWidth />
       </section>
 
-      {/* Filtre erreurs & drapeaux */}
+      {/* Filtre erreurs & drapeaux (SegmentedControl animé) */}
       <div className="row-between no-print" style={{ flexWrap: 'wrap', gap: 'var(--space-2)' }}>
-        <div className="tabs">
-          <button
-            type="button"
-            className={`tab-btn ${filterMode === 'all' ? 'tab-btn--active' : ''}`}
-            onClick={() => setFilterMode('all')}
-          >
-            {t('results.showAllQuestions', { count: sessionState.questions.length })}
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${filterMode === 'errors' ? 'tab-btn--active' : ''}`}
-            onClick={() => setFilterMode('errors')}
-          >
-            {t('results.filterErrorsOnly')} ({missedIds.length})
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${filterMode === 'flagged' ? 'tab-btn--active' : ''}`}
-            onClick={() => setFilterMode('flagged')}
-          >
-            {t('results.filterFlaggedOnly', { count: flaggedSet.size })}
-          </button>
-        </div>
+        <SegmentedControl
+          options={filterOptions}
+          value={filterMode}
+          onChange={setFilterMode}
+        />
       </div>
 
       {displayedQuestions.length === 0 ? (
@@ -308,6 +354,16 @@ export function ResultsView({
                       </span>
                     )}
                   </div>
+                  {onUpdateQuestion && !quiz.id.startsWith('folder_review_') && !quiz.id.startsWith('mix_session_') && (
+                    <button
+                      type="button"
+                      className="btn btn--secondary btn--sm no-print"
+                      onClick={() => setEditingQuestion(question)}
+                    >
+                      <AppIcon name="edit" size={13} />
+                      <span>{t('editor.editButton')}</span>
+                    </button>
+                  )}
                 </div>
 
                 <QuestionRenderer
@@ -337,6 +393,14 @@ export function ResultsView({
           })}
         </div>
       )}
+      <QuestionEditorModal
+        question={editingQuestion}
+        mediaUrls={mediaUrls}
+        onClose={() => setEditingQuestion(null)}
+        onSave={async (updated) => {
+          if (onUpdateQuestion) await onUpdateQuestion(updated);
+        }}
+      />
     </div>
   );
 }

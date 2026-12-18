@@ -2,12 +2,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use tauri::ipc::Response;
+use std::sync::RwLock;
+use std::thread;
+use std::time::Duration;
+use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, Manager, State};
 
 pub struct StorageState {
-    pub lock: Mutex<()>,
+    pub lock: RwLock<()>,
     pub data_dir: PathBuf,
 }
 
@@ -76,14 +78,64 @@ fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     );
     let tmp_path = path.with_file_name(tmp_name);
     fs::write(&tmp_path, bytes).map_err(|e| format!("Failed to write temp file: {e}"))?;
-    fs::rename(&tmp_path, path).map_err(|e| format!("Failed to finalize file write: {e}"))?;
-    Ok(())
+
+    // Cross-platform atomic replace: on Windows fs::rename fails if target exists or is briefly locked
+    let mut last_err: Option<std::io::Error> = None;
+    for attempt in 0..4 {
+        match fs::rename(&tmp_path, path) {
+            Ok(()) => return Ok(()),
+            Err(err) => {
+                #[cfg(windows)]
+                {
+                    if path.exists() {
+                        let _ = fs::remove_file(path);
+                        if fs::rename(&tmp_path, path).is_ok() {
+                            return Ok(());
+                        }
+                    }
+                }
+                last_err = Some(err);
+                if attempt < 3 {
+                    thread::sleep(Duration::from_millis(20 * (attempt as u64 + 1)));
+                }
+            }
+        }
+    }
+    let _ = fs::remove_file(&tmp_path);
+    Err(format!(
+        "Failed to finalize file write: {}",
+        last_err.map(|e| e.to_string()).unwrap_or_default()
+    ))
 }
 
 fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
     let json =
-        serde_json::to_vec_pretty(value).map_err(|e| format!("JSON serialization error: {e}"))?;
+        serde_json::to_vec(value).map_err(|e| format!("JSON serialization error: {e}"))?;
     write_bytes_atomic(path, &json)
+}
+
+fn decode_header_path(req: &Request<'_>, header: &str) -> Result<String, String> {
+    let raw = req
+        .headers()
+        .get(header)
+        .and_then(|v| v.to_str().ok())
+        .ok_or_else(|| format!("Missing header: {header}"))?;
+    let mut out = Vec::with_capacity(raw.len());
+    let bytes = raw.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("");
+            if let Ok(val) = u8::from_str_radix(hex, 16) {
+                out.push(val);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8(out).map_err(|_| format!("Invalid UTF-8 in header: {header}"))
 }
 
 fn read_media_index(data_dir: &Path) -> Result<Vec<StoredMediaMeta>, String> {
@@ -105,7 +157,7 @@ pub fn storage_read_collection(
     state: State<'_, StorageState>,
     name: String,
 ) -> Result<Value, String> {
-    let _guard = state.lock.lock().map_err(|_| "Storage lock poisoned".to_string())?;
+    let _guard = state.lock.read().map_err(|_| "Storage lock poisoned".to_string())?;
     let path = collection_path(&state.data_dir, &name)?;
     if !path.exists() {
         return Ok(default_collection_value(&name));
@@ -120,14 +172,14 @@ pub fn storage_write_collection(
     name: String,
     data: Value,
 ) -> Result<(), String> {
-    let _guard = state.lock.lock().map_err(|_| "Storage lock poisoned".to_string())?;
+    let _guard = state.lock.write().map_err(|_| "Storage lock poisoned".to_string())?;
     let path = collection_path(&state.data_dir, &name)?;
     write_json_atomic(&path, &data)
 }
 
 #[tauri::command]
 pub fn storage_list_quizzes(state: State<'_, StorageState>) -> Result<Vec<Value>, String> {
-    let _guard = state.lock.lock().map_err(|_| "Storage lock poisoned".to_string())?;
+    let _guard = state.lock.read().map_err(|_| "Storage lock poisoned".to_string())?;
     let dir = state.data_dir.join("quizzes");
     if !dir.exists() {
         return Ok(Vec::new());
@@ -154,7 +206,7 @@ pub fn storage_get_quiz(
     state: State<'_, StorageState>,
     id: String,
 ) -> Result<Option<Value>, String> {
-    let _guard = state.lock.lock().map_err(|_| "Storage lock poisoned".to_string())?;
+    let _guard = state.lock.read().map_err(|_| "Storage lock poisoned".to_string())?;
     let id = sanitize_id(&id)?;
     let path = state.data_dir.join("quizzes").join(format!("{id}.json"));
     if !path.exists() {
@@ -167,7 +219,7 @@ pub fn storage_get_quiz(
 
 #[tauri::command]
 pub fn storage_save_quiz(state: State<'_, StorageState>, quiz: Value) -> Result<(), String> {
-    let _guard = state.lock.lock().map_err(|_| "Storage lock poisoned".to_string())?;
+    let _guard = state.lock.write().map_err(|_| "Storage lock poisoned".to_string())?;
     let id = quiz
         .get("id")
         .and_then(|v| v.as_str())
@@ -179,7 +231,7 @@ pub fn storage_save_quiz(state: State<'_, StorageState>, quiz: Value) -> Result<
 
 #[tauri::command]
 pub fn storage_delete_quiz(state: State<'_, StorageState>, id: String) -> Result<(), String> {
-    let _guard = state.lock.lock().map_err(|_| "Storage lock poisoned".to_string())?;
+    let _guard = state.lock.write().map_err(|_| "Storage lock poisoned".to_string())?;
     let id = sanitize_id(&id)?;
     let path = state.data_dir.join("quizzes").join(format!("{id}.json"));
     if path.exists() {
@@ -194,7 +246,7 @@ pub fn storage_save_media(
     meta: StoredMediaMeta,
     bytes: Vec<u8>,
 ) -> Result<(), String> {
-    let _guard = state.lock.lock().map_err(|_| "Storage lock poisoned".to_string())?;
+    let _guard = state.lock.write().map_err(|_| "Storage lock poisoned".to_string())?;
     let id = sanitize_id(&meta.id)?.to_string();
     let media_path = state.data_dir.join("media").join(&id);
     write_bytes_atomic(&media_path, &bytes)?;
@@ -210,7 +262,7 @@ pub fn storage_save_media_meta_batch(
     state: State<'_, StorageState>,
     items: Vec<StoredMediaMeta>,
 ) -> Result<(), String> {
-    let _guard = state.lock.lock().map_err(|_| "Storage lock poisoned".to_string())?;
+    let _guard = state.lock.write().map_err(|_| "Storage lock poisoned".to_string())?;
     let mut index = read_media_index(&state.data_dir)?;
     for meta in items {
         sanitize_id(&meta.id)?;
@@ -225,7 +277,7 @@ pub fn storage_list_media(
     state: State<'_, StorageState>,
     quiz_id: Option<String>,
 ) -> Result<Vec<StoredMediaMeta>, String> {
-    let _guard = state.lock.lock().map_err(|_| "Storage lock poisoned".to_string())?;
+    let _guard = state.lock.read().map_err(|_| "Storage lock poisoned".to_string())?;
     let index = read_media_index(&state.data_dir)?;
     Ok(match quiz_id {
         Some(qid) => index.into_iter().filter(|item| item.quiz_id == qid).collect(),
@@ -238,7 +290,7 @@ pub fn storage_read_media_bytes(
     state: State<'_, StorageState>,
     id: String,
 ) -> Result<Response, String> {
-    let _guard = state.lock.lock().map_err(|_| "Storage lock poisoned".to_string())?;
+    let _guard = state.lock.read().map_err(|_| "Storage lock poisoned".to_string())?;
     let id = sanitize_id(&id)?;
     let path = state.data_dir.join("media").join(id);
     let bytes = fs::read(&path).map_err(|e| format!("Failed to read media {id}: {e}"))?;
@@ -251,7 +303,7 @@ pub fn storage_delete_media_by_quiz(
     quiz_id: String,
     delete_files: bool,
 ) -> Result<(), String> {
-    let _guard = state.lock.lock().map_err(|_| "Storage lock poisoned".to_string())?;
+    let _guard = state.lock.write().map_err(|_| "Storage lock poisoned".to_string())?;
     let mut index = read_media_index(&state.data_dir)?;
     if delete_files {
         for item in index.iter().filter(|item| item.quiz_id == quiz_id) {
@@ -270,7 +322,7 @@ pub fn storage_delete_media_files(
     state: State<'_, StorageState>,
     ids: Vec<String>,
 ) -> Result<(), String> {
-    let _guard = state.lock.lock().map_err(|_| "Storage lock poisoned".to_string())?;
+    let _guard = state.lock.write().map_err(|_| "Storage lock poisoned".to_string())?;
     for id in ids {
         if let Ok(safe_id) = sanitize_id(&id) {
             let path = state.data_dir.join("media").join(safe_id);
@@ -281,18 +333,26 @@ pub fn storage_delete_media_files(
 }
 
 #[tauri::command]
-pub fn export_write_file(path: String, bytes: Vec<u8>) -> Result<(), String> {
-    write_bytes_atomic(Path::new(&path), &bytes)
+pub fn export_write_file(req: Request<'_>) -> Result<(), String> {
+    let path = decode_header_path(&req, "x-target-path")?;
+    match req.body() {
+        InvokeBody::Raw(bytes) => write_bytes_atomic(Path::new(&path), bytes),
+        _ => Err("Expected raw binary payload".to_string()),
+    }
 }
 
 #[tauri::command]
-pub fn mirror_write_backup(dir: String, bytes: Vec<u8>) -> Result<(), String> {
+pub fn mirror_write_backup(req: Request<'_>) -> Result<(), String> {
+    let dir = decode_header_path(&req, "x-mirror-dir")?;
     let trimmed = dir.trim();
     if trimmed.is_empty() {
         return Err("Mirror directory is empty".to_string());
     }
     let target = Path::new(trimmed).join("mcq-trainer-mirror-latest.zip");
-    write_bytes_atomic(&target, &bytes)
+    match req.body() {
+        InvokeBody::Raw(bytes) => write_bytes_atomic(&target, bytes),
+        _ => Err("Expected raw binary payload".to_string()),
+    }
 }
 
 #[tauri::command]

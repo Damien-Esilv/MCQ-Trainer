@@ -101,6 +101,15 @@ export function AppHeader({
             </button>
           )}
 
+          <button
+            type="button"
+            className="btn btn--secondary btn--icon"
+            onClick={() => void onToggleTheme()}
+            title={effectiveTheme === 'light' ? t('app.themeDark') : t('app.themeLight')}
+            aria-label={effectiveTheme === 'light' ? t('app.themeDark') : t('app.themeLight')}
+          >
+            <AppIcon name={effectiveTheme === 'light' ? 'moon' : 'sun'} size={16} />
+          </button>
           {!isExamScreen && (
             <button
               type="button"
@@ -114,15 +123,6 @@ export function AppHeader({
               <AppIcon name="settings" size={16} />
             </button>
           )}
-          <button
-            type="button"
-            className="btn btn--secondary btn--icon"
-            onClick={() => void onToggleTheme()}
-            title={effectiveTheme === 'light' ? t('app.themeDark') : t('app.themeLight')}
-            aria-label={effectiveTheme === 'light' ? t('app.themeDark') : t('app.themeLight')}
-          >
-            <AppIcon name={effectiveTheme === 'light' ? 'moon' : 'sun'} size={16} />
-          </button>
         </div>
       </div>
     </header>

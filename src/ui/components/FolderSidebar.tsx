@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type DragEvent } from 'react';
 import { flattenFolderTree, getDescendantFolderIds } from '../../domain/folderTree';
 import type { Folder, Quiz } from '../../domain/models/quiz';
 import { useI18n } from '../hooks/useI18n';
 import { ActionMenu } from './ActionMenu';
 import { AppIcon } from './AppIcon';
+import { QUIZ_DRAG_MIME } from './FolderBreadcrumb';
 
 export type FolderFilter = 'all' | 'favorites' | 'uncategorized' | string;
 
@@ -15,6 +16,7 @@ interface FolderSidebarProps {
   onCreateFolder: (parentId: string | null) => void;
   onEditFolder: (folder: Folder) => void;
   onDeleteFolder: (folder: Folder) => void;
+  onDropQuiz?: (quizId: string, targetFolderId: string | null) => void;
 }
 
 export function FolderSidebar({
@@ -25,9 +27,11 @@ export function FolderSidebar({
   onCreateFolder,
   onEditFolder,
   onDeleteFolder,
+  onDropQuiz,
 }: FolderSidebarProps) {
   const { t } = useI18n();
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
+  const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const treeNodes = useMemo(() => flattenFolderTree(folders), [folders]);
 
   const foldersWithChildren = useMemo(() => {
@@ -61,6 +65,23 @@ export function FolderSidebar({
       else next.add(folderId);
       return next;
     });
+  };
+
+  const handleDragOver = (e: DragEvent, key: string) => {
+    if (!onDropQuiz || !e.dataTransfer.types.includes(QUIZ_DRAG_MIME)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    setDragOverKey(key);
+  };
+
+  const handleDrop = (e: DragEvent, targetFolderId: string | null) => {
+    setDragOverKey(null);
+    if (!onDropQuiz) return;
+    const quizId = e.dataTransfer.getData(QUIZ_DRAG_MIME);
+    if (quizId) {
+      e.preventDefault();
+      onDropQuiz(quizId, targetFolderId);
+    }
   };
 
   return (
@@ -126,7 +147,10 @@ export function FolderSidebar({
           <div
             className={`folder-pill ${
               selectedFolder === 'uncategorized' ? 'folder-pill--active' : ''
-            }`}
+            } ${dragOverKey === 'uncategorized' ? 'drop-target--over' : ''}`}
+            onDragOver={(e) => handleDragOver(e, 'uncategorized')}
+            onDragLeave={() => setDragOverKey(null)}
+            onDrop={(e) => handleDrop(e, null)}
           >
             <button
               type="button"
@@ -162,7 +186,10 @@ export function FolderSidebar({
               <div
                 className={`folder-pill ${
                   selectedFolder === folder.id ? 'folder-pill--active' : ''
-                }`}
+                } ${dragOverKey === folder.id ? 'drop-target--over' : ''}`}
+                onDragOver={(e) => handleDragOver(e, folder.id)}
+                onDragLeave={() => setDragOverKey(null)}
+                onDrop={(e) => handleDrop(e, folder.id)}
               >
                 <button
                   type="button"

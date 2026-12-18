@@ -1,6 +1,6 @@
 {
   "name": "qcm-trainer",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "private": true,
   "type": "module",
   "description": "100% local offline desktop MCQ training app built with TypeScript, React, and Tauri.",

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ASSETS } from '../../assets/assets.registry';
 import { buildFolderWeakReviewQuiz } from '../../domain/engine/weakSpots';
 import {
@@ -6,7 +6,7 @@ import {
   getDescendantFolderIds,
   getFolderPathLabel,
 } from '../../domain/folderTree';
-import type { Attempt, Folder, Quiz } from '../../domain/models/quiz';
+import type { Attempt, Folder, Question, Quiz } from '../../domain/models/quiz';
 import { createFolder, deleteFolder, updateFolder } from '../../storage/folderRepository';
 import {
   duplicateQuiz,
@@ -19,18 +19,24 @@ import {
 import { saveExportBlob } from '../../storage/tauriStore';
 import { moveQuizToTrash } from '../../storage/trashRepository';
 import { AppIcon } from '../components/AppIcon';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { FolderBreadcrumb } from '../components/FolderBreadcrumb';
 import { FolderSidebar, type FolderFilter } from '../components/FolderSidebar';
 import { ImportModal } from '../components/ImportModal';
+import { LibraryFolderSection } from '../components/LibraryFolderSection';
 import { LibraryModals, type FolderModalState } from '../components/LibraryModals';
+import { LibraryToolbar, type QuizSortMode } from '../components/LibraryToolbar';
 import { MixedQuizModal } from '../components/MixedQuizModal';
+import { MoveQuizModal } from '../components/MoveQuizModal';
 import { QuizCard } from '../components/QuizCard';
-import { ScoreHistoryChart } from '../components/ScoreHistoryChart';
 import { useI18n } from '../hooks/useI18n';
 
 interface LibraryViewProps {
   quizzes: Quiz[];
   folders: Folder[];
   attempts: Attempt[];
+  externalImportFile?: File | null;
+  onClearExternalImportFile?: () => void;
   onRefresh: () => Promise<void>;
   onSelectQuiz: (quiz: Quiz) => void;
   onStartFolderReview: (reviewQuiz: Quiz) => void;
@@ -38,10 +44,21 @@ interface LibraryViewProps {
   onReviewAttempt?: (quiz: Quiz, attempt: Attempt) => void;
 }
 
+function questionMatchesQuery(q: Question, query: string): boolean {
+  if (q.prompt.toLowerCase().includes(query)) return true;
+  if (q.explanation?.toLowerCase().includes(query)) return true;
+  if (q.type === 'single' || q.type === 'multiple') {
+    return q.options.some((o) => o.text.toLowerCase().includes(query));
+  }
+  return false;
+}
+
 export function LibraryView({
   quizzes,
   folders,
   attempts,
+  externalImportFile,
+  onClearExternalImportFile,
   onRefresh,
   onSelectQuiz,
   onStartFolderReview,
@@ -51,18 +68,44 @@ export function LibraryView({
   const { t } = useI18n();
   const [selectedFolder, setSelectedFolder] = useState<FolderFilter>('all');
   const [search, setSearch] = useState('');
+  const [searchInQuestions, setSearchInQuestions] = useState(false);
+  const [sortMode, setSortMode] = useState<QuizSortMode>('recent');
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [mixOpen, setMixOpen] = useState(false);
-
+  const [movingQuiz, setMovingQuiz] = useState<Quiz | null>(null);
   const [folderModal, setFolderModal] = useState<FolderModalState | null>(null);
-
   const [renamingQuiz, setRenamingQuiz] = useState<Quiz | null>(null);
   const [quizNameInput, setQuizNameInput] = useState('');
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    danger?: boolean;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
   const [statusBanner, setStatusBanner] = useState<{ kind: 'success' | 'error'; text: string } | null>(
     null
   );
 
+  useEffect(() => {
+    if (externalImportFile) setImportOpen(true);
+  }, [externalImportFile]);
+
   const folderNodes = useMemo(() => flattenFolderTree(folders), [folders]);
+
+  const folderPathMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const node of folderNodes) map.set(node.folder.id, node.pathLabel);
+    return map;
+  }, [folderNodes]);
+
+  const availableTags = useMemo(() => {
+    const set = new Set<string>();
+    for (const quiz of quizzes) {
+      for (const tag of quiz.tags ?? []) set.add(tag);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [quizzes]);
 
   const attemptsByQuiz = useMemo(() => {
     const map = new Map<string, Attempt[]>();
@@ -71,56 +114,87 @@ export function LibraryView({
       list.push(att);
       map.set(att.quizId, list);
     }
-    for (const list of map.values()) {
-      list.sort((a, b) => b.createdAt - a.createdAt);
-    }
+    for (const list of map.values()) list.sort((a, b) => b.createdAt - a.createdAt);
     return map;
   }, [attempts]);
 
-  const selectedFolderBranchIds = useMemo(() => {
-    if (
-      selectedFolder === 'all' ||
-      selectedFolder === 'favorites' ||
-      selectedFolder === 'uncategorized'
-    ) {
-      return null;
-    }
-    return getDescendantFolderIds(folders, selectedFolder);
-  }, [folders, selectedFolder]);
+  const isSpecialFilter =
+    selectedFolder === 'all' ||
+    selectedFolder === 'favorites' ||
+    selectedFolder === 'uncategorized';
 
-  const childSubfolders = useMemo(() => {
-    if (
-      selectedFolder === 'all' ||
-      selectedFolder === 'favorites' ||
-      selectedFolder === 'uncategorized'
-    ) {
-      return [];
-    }
-    return folders
-      .filter((f) => f.parentId === selectedFolder)
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [folders, selectedFolder]);
+  const selectedFolderBranchIds = useMemo(
+    () => (isSpecialFilter ? null : getDescendantFolderIds(folders, selectedFolder)),
+    [folders, selectedFolder, isSpecialFilter]
+  );
+
+  const childSubfolders = useMemo(
+    () =>
+      isSpecialFilter
+        ? []
+        : folders
+            .filter((f) => f.parentId === selectedFolder)
+            .sort((a, b) => a.name.localeCompare(b.name)),
+    [folders, selectedFolder, isSpecialFilter]
+  );
 
   const filteredQuizzes = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return quizzes.filter((quiz) => {
+    const list = quizzes.filter((quiz) => {
       if (selectedFolder === 'favorites' && !quiz.isFavorite) return false;
       if (selectedFolder === 'uncategorized' && quiz.folderId !== null) return false;
       if (selectedFolderBranchIds) {
-        // Hors recherche, on affiche les QCM directs au même niveau que les sous-dossiers
         if (q) {
           if (!quiz.folderId || !selectedFolderBranchIds.has(quiz.folderId)) return false;
         } else if (quiz.folderId !== selectedFolder) {
           return false;
         }
       }
+      if (selectedTag && !(quiz.tags ?? []).includes(selectedTag)) return false;
       if (!q) return true;
-      return (
+      if (
         quiz.title.toLowerCase().includes(q) ||
-        quiz.description.toLowerCase().includes(q)
-      );
+        quiz.description.toLowerCase().includes(q) ||
+        (quiz.tags ?? []).some((tag) => tag.toLowerCase().includes(q))
+      ) {
+        return true;
+      }
+      return searchInQuestions && quiz.questions.some((question) => questionMatchesQuery(question, q));
     });
-  }, [quizzes, selectedFolder, selectedFolderBranchIds, search]);
+
+    const sorted = [...list];
+    if (sortMode === 'title') {
+      sorted.sort((a, b) => a.title.localeCompare(b.title));
+    } else if (sortMode === 'questionCount') {
+      sorted.sort((a, b) => b.questions.length - a.questions.length);
+    } else if (sortMode === 'lowestScore') {
+      sorted.sort((a, b) => {
+        const aScore = attemptsByQuiz.get(a.id)?.[0]?.percentage ?? 101;
+        const bScore = attemptsByQuiz.get(b.id)?.[0]?.percentage ?? 101;
+        return aScore - bScore;
+      });
+    } else if (sortMode === 'unpracticed') {
+      sorted.sort((a, b) => {
+        const aCount = attemptsByQuiz.get(a.id)?.length ?? 0;
+        const bCount = attemptsByQuiz.get(b.id)?.length ?? 0;
+        if (aCount === 0 && bCount > 0) return -1;
+        if (bCount === 0 && aCount > 0) return 1;
+        return b.updatedAt - a.updatedAt;
+      });
+    } else {
+      sorted.sort((a, b) => b.updatedAt - a.updatedAt);
+    }
+    return sorted;
+  }, [
+    quizzes,
+    selectedFolder,
+    selectedFolderBranchIds,
+    selectedTag,
+    search,
+    searchInQuestions,
+    sortMode,
+    attemptsByQuiz,
+  ]);
 
   const selectedFolderAttempts = useMemo(() => {
     if (!selectedFolderBranchIds) return [];
@@ -129,21 +203,13 @@ export function LibraryView({
         .filter((q) => q.folderId !== null && selectedFolderBranchIds.has(q.folderId))
         .map((q) => q.id)
     );
-    return attempts
-      .filter((a) => quizIds.has(a.quizId))
-      .sort((a, b) => a.createdAt - b.createdAt);
+    return attempts.filter((a) => quizIds.has(a.quizId)).sort((a, b) => a.createdAt - b.createdAt);
   }, [selectedFolderBranchIds, quizzes, attempts]);
 
-  const selectedFolderPath = useMemo(() => {
-    if (
-      selectedFolder === 'all' ||
-      selectedFolder === 'favorites' ||
-      selectedFolder === 'uncategorized'
-    ) {
-      return null;
-    }
-    return getFolderPathLabel(folders, selectedFolder);
-  }, [folders, selectedFolder]);
+  const selectedFolderPath = useMemo(
+    () => (isSpecialFilter ? null : getFolderPathLabel(folders, selectedFolder)),
+    [folders, selectedFolder, isSpecialFilter]
+  );
 
   const folderWeakReview = useMemo(() => {
     if (!selectedFolderBranchIds || !selectedFolderPath) return null;
@@ -159,6 +225,11 @@ export function LibraryView({
     );
   }, [selectedFolder, selectedFolderBranchIds, selectedFolderPath, quizzes, attempts, t]);
 
+  const handleMoveQuiz = async (quizId: string, targetFolderId: string | null) => {
+    await moveQuizToFolder(quizId, targetFolderId);
+    await onRefresh();
+  };
+
   const handleSaveFolderModal = async () => {
     if (!folderModal || !folderModal.name.trim()) return;
     if (folderModal.mode === 'create') {
@@ -173,11 +244,33 @@ export function LibraryView({
     await onRefresh();
   };
 
-  const handleDeleteFolder = async (folder: Folder) => {
-    if (!window.confirm(t('library.deleteFolderConfirm', { name: folder.name }))) return;
-    await deleteFolder(folder.id);
-    if (selectedFolder === folder.id) setSelectedFolder('all');
-    await onRefresh();
+  const requestDeleteFolder = (folder: Folder) => {
+    setConfirmState({
+      title: t('common.delete'),
+      message: t('library.deleteFolderConfirm', { name: folder.name }),
+      danger: true,
+      onConfirm: async () => {
+        await deleteFolder(folder.id);
+        if (selectedFolder === folder.id) setSelectedFolder('all');
+        await onRefresh();
+      },
+    });
+  };
+
+  const requestDeleteQuiz = (quiz: Quiz) => {
+    setConfirmState({
+      title: t('common.delete'),
+      message: t('library.deleteQuizConfirm', { title: quiz.title }),
+      danger: true,
+      onConfirm: async () => {
+        await moveQuizToTrash(quiz.id);
+        setStatusBanner({
+          kind: 'success',
+          text: t('library.movedToTrash', { title: quiz.title }),
+        });
+        await onRefresh();
+      },
+    });
   };
 
   const handleRenameQuiz = async () => {
@@ -185,21 +278,6 @@ export function LibraryView({
     await renameQuiz(renamingQuiz.id, quizNameInput);
     setRenamingQuiz(null);
     setQuizNameInput('');
-    await onRefresh();
-  };
-
-  const handleDeleteQuiz = async (quiz: Quiz) => {
-    if (!window.confirm(t('library.deleteQuizConfirm', { title: quiz.title }))) return;
-    await moveQuizToTrash(quiz.id);
-    setStatusBanner({
-      kind: 'success',
-      text: t('library.movedToTrash', { title: quiz.title }),
-    });
-    await onRefresh();
-  };
-
-  const handleDuplicateQuiz = async (quiz: Quiz) => {
-    await duplicateQuiz(quiz.id, '(copie)');
     await onRefresh();
   };
 
@@ -221,11 +299,7 @@ export function LibraryView({
         </h1>
         <div className="row-wrap" style={{ gap: 'var(--space-2)' }}>
           {quizzes.length > 0 && (
-            <button
-              type="button"
-              className="btn btn--secondary"
-              onClick={() => setMixOpen(true)}
-            >
+            <button type="button" className="btn btn--secondary" onClick={() => setMixOpen(true)}>
               <AppIcon name="sparkles" size={15} />
               <span>{t('library.mixQuizzes')}</span>
             </button>
@@ -244,11 +318,7 @@ export function LibraryView({
           } row-between`}
         >
           <span>{statusBanner.text}</span>
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm"
-            onClick={() => setStatusBanner(null)}
-          >
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setStatusBanner(null)}>
             <AppIcon name="close" size={14} />
           </button>
         </div>
@@ -260,86 +330,51 @@ export function LibraryView({
           quizzes={quizzes}
           selectedFolder={selectedFolder}
           onSelectFolder={setSelectedFolder}
-          onCreateFolder={(parentId) =>
-            setFolderModal({ mode: 'create', name: '', parentId })
-          }
+          onCreateFolder={(parentId) => setFolderModal({ mode: 'create', name: '', parentId })}
           onEditFolder={(folder) =>
-            setFolderModal({
-              mode: 'edit',
-              folder,
-              name: folder.name,
-              parentId: folder.parentId ?? null,
-            })
+            setFolderModal({ mode: 'edit', folder, name: folder.name, parentId: folder.parentId ?? null })
           }
-          onDeleteFolder={(folder) => void handleDeleteFolder(folder)}
+          onDeleteFolder={requestDeleteFolder}
+          onDropQuiz={(qId, fId) => void handleMoveQuiz(qId, fId)}
         />
 
         <section className="stack-md" style={{ minWidth: 0 }}>
-          <div className="search-input-wrap">
-            <span className="search-input-icon">
-              <AppIcon name="search" size={16} />
-            </span>
-            <input
-              type="search"
-              className="input search-input"
-              placeholder={t('common.search')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+          <FolderBreadcrumb
+            folders={folders}
+            selectedFolder={selectedFolder}
+            onSelectFolder={setSelectedFolder}
+            onDropQuiz={(qId, fId) => void handleMoveQuiz(qId, fId)}
+          />
 
-          {selectedFolderPath && (selectedFolderAttempts.length > 0 || folderWeakReview) && (
-            <section className="card folder-progress-card stack-xs">
-              <div className="row-between" style={{ flexWrap: 'wrap', gap: 'var(--space-2)' }}>
-                <strong className="text-sm">
-                  {t('library.folderProgress', { name: selectedFolderPath })}
-                </strong>
-                <div className="row" style={{ gap: 'var(--space-2)' }}>
-                  {folderWeakReview && (
-                    <button
-                      type="button"
-                      className="btn btn--secondary btn--sm"
-                      onClick={() => onStartFolderReview(folderWeakReview.reviewQuiz)}
-                    >
-                      <AppIcon name="rotateCcw" size={13} />
-                      <span>
-                        {t('library.practiceFolderWeak', {
-                          count: folderWeakReview.missedCount,
-                        })}
-                      </span>
-                    </button>
-                  )}
-                  <span className="badge">
-                    {t('library.attemptsCount', { count: selectedFolderAttempts.length })}
-                  </span>
-                </div>
-              </div>
-              {selectedFolderAttempts.length > 0 && (
-                <ScoreHistoryChart
-                  attempts={selectedFolderAttempts}
-                  compact
-                  fullWidth
-                  onSelectAttempt={
-                    onReviewAttempt
-                      ? (att) => {
-                          const quiz = quizzes.find((q) => q.id === att.quizId);
-                          if (quiz) onReviewAttempt(quiz, att);
-                        }
-                      : undefined
-                  }
-                />
-              )}
-            </section>
-          )}
+          <LibraryToolbar
+            search={search}
+            onChangeSearch={setSearch}
+            searchInQuestions={searchInQuestions}
+            onToggleSearchInQuestions={() => setSearchInQuestions((v) => !v)}
+            sortMode={sortMode}
+            onChangeSortMode={setSortMode}
+            availableTags={availableTags}
+            selectedTag={selectedTag}
+            onSelectTag={setSelectedTag}
+          />
+
+          <LibraryFolderSection
+            folders={folders}
+            quizzes={quizzes}
+            childSubfolders={childSubfolders}
+            selectedFolderPath={selectedFolderPath}
+            selectedFolderAttempts={selectedFolderAttempts}
+            folderWeakReview={folderWeakReview}
+            onSelectFolder={setSelectedFolder}
+            onStartFolderReview={onStartFolderReview}
+            onReviewAttempt={onReviewAttempt}
+            onDropQuiz={(qId, fId) => void handleMoveQuiz(qId, fId)}
+          />
 
           {childSubfolders.length === 0 && filteredQuizzes.length === 0 ? (
             <div className="card empty-state-card">
               <img
-                src={
-                  selectedFolder === 'all'
-                    ? ASSETS.illustrations.emptyLibrary
-                    : ASSETS.illustrations.emptyFolder
-                }
+                src={selectedFolder === 'all' ? ASSETS.illustrations.emptyLibrary : ASSETS.illustrations.emptyFolder}
                 alt=""
                 className="empty-state-img"
               />
@@ -347,9 +382,7 @@ export function LibraryView({
                 {t('library.emptyTitle')}
               </h2>
               <p className="muted text-sm empty-state-desc">
-                {selectedFolder === 'all'
-                  ? t('library.emptyDescription')
-                  : t('library.emptyFolderDescription')}
+                {selectedFolder === 'all' ? t('library.emptyDescription') : t('library.emptyFolderDescription')}
               </p>
               <button type="button" className="btn btn--primary" onClick={() => setImportOpen(true)}>
                 <AppIcon name="plus" size={16} />
@@ -357,89 +390,41 @@ export function LibraryView({
               </button>
             </div>
           ) : (
-            <div className="stack-md">
-              {childSubfolders.length > 0 && (
-                <div className="stack-xs">
-                  <span className="section-eyebrow">{t('library.subfoldersSection')}</span>
-                  <div className="subfolder-grid">
-                    {childSubfolders.map((sub) => {
-                      const subBranch = getDescendantFolderIds(folders, sub.id);
-                      const subCount = quizzes.filter(
-                        (q) => q.folderId !== null && subBranch.has(q.folderId)
-                      ).length;
-                      return (
-                        <button
-                          key={sub.id}
-                          type="button"
-                          className="card card--interactive folder-grid-card"
-                          onClick={() => setSelectedFolder(sub.id)}
-                        >
-                          <div className="row" style={{ gap: 'var(--space-3)', minWidth: 0 }}>
-                            <span className="folder-grid-icon">
-                              <AppIcon name="folder" size={18} />
-                            </span>
-                            <div className="stack-xs" style={{ minWidth: 0, textAlign: 'left', gap: '2px' }}>
-                              <strong
-                                className="quiz-card-title"
-                                style={{
-                                  fontSize: 'var(--text-base)',
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {sub.name}
-                              </strong>
-                              <span className="text-xs muted">
-                                {subCount === 1
-                                  ? t('common.mcqCountOne')
-                                  : t('common.mcqsCount', { count: subCount })}
-                              </span>
-                            </div>
-                          </div>
-                          <AppIcon name="chevronRight" size={16} />
-                        </button>
-                      );
-                    })}
-                  </div>
+            filteredQuizzes.length > 0 && (
+              <div className="stack-xs">
+                {childSubfolders.length > 0 && (
+                  <span className="section-eyebrow">{t('library.mcqsSection')}</span>
+                )}
+                <div className="quiz-grid">
+                  {filteredQuizzes.map((quiz) => (
+                    <QuizCard
+                      key={quiz.id}
+                      quiz={quiz}
+                      folderPathLabel={quiz.folderId ? folderPathMap.get(quiz.folderId) ?? null : null}
+                      attempts={attemptsByQuiz.get(quiz.id) ?? []}
+                      onStart={onSelectQuiz}
+                      onOpenDetail={onOpenDetail}
+                      onSelectFolder={(fId) => setSelectedFolder(fId ?? 'uncategorized')}
+                      onToggleFavorite={async (q) => {
+                        await toggleQuizFavorite(q.id);
+                        await onRefresh();
+                      }}
+                      onRename={(q) => {
+                        setRenamingQuiz(q);
+                        setQuizNameInput(q.title);
+                      }}
+                      onDuplicate={async (q) => {
+                        await duplicateQuiz(q.id, '(copie)');
+                        await onRefresh();
+                      }}
+                      onMoveRequest={setMovingQuiz}
+                      onDelete={requestDeleteQuiz}
+                      onExport={(q, fmt) => void handleExportQuiz(q, fmt)}
+                    />
+                  ))}
                 </div>
-              )}
-
-              {filteredQuizzes.length > 0 && (
-                <div className="stack-xs">
-                  {childSubfolders.length > 0 && (
-                    <span className="section-eyebrow">{t('library.mcqsSection')}</span>
-                  )}
-                  <div className="quiz-grid">
-                    {filteredQuizzes.map((quiz) => (
-                      <QuizCard
-                        key={quiz.id}
-                        quiz={quiz}
-                        folders={folders}
-                        attempts={attemptsByQuiz.get(quiz.id) ?? []}
-                        onStart={onSelectQuiz}
-                        onOpenDetail={onOpenDetail}
-                        onToggleFavorite={async (q) => {
-                          await toggleQuizFavorite(q.id);
-                          await onRefresh();
-                        }}
-                        onRename={(q) => {
-                          setRenamingQuiz(q);
-                          setQuizNameInput(q.title);
-                        }}
-                        onDuplicate={(q) => void handleDuplicateQuiz(q)}
-                        onDelete={(q) => void handleDeleteQuiz(q)}
-                        onMoveFolder={async (qId, fId) => {
-                          await moveQuizToFolder(qId, fId);
-                          await onRefresh();
-                        }}
-                        onExport={(q, fmt) => void handleExportQuiz(q, fmt)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
+              </div>
+            )
           )}
         </section>
       </div>
@@ -447,14 +432,12 @@ export function LibraryView({
       <ImportModal
         open={importOpen}
         folders={folders}
-        defaultFolderId={
-          selectedFolder !== 'all' &&
-          selectedFolder !== 'favorites' &&
-          selectedFolder !== 'uncategorized'
-            ? selectedFolder
-            : null
-        }
-        onClose={() => setImportOpen(false)}
+        defaultFolderId={!isSpecialFilter ? selectedFolder : null}
+        initialFile={externalImportFile}
+        onClose={() => {
+          setImportOpen(false);
+          onClearExternalImportFile?.();
+        }}
         onImported={async (saved) => {
           setStatusBanner({
             kind: 'success',
@@ -479,6 +462,13 @@ export function LibraryView({
         }}
       />
 
+      <MoveQuizModal
+        quiz={movingQuiz}
+        folders={folders}
+        onClose={() => setMovingQuiz(null)}
+        onConfirmMove={handleMoveQuiz}
+      />
+
       <LibraryModals
         folderModal={folderModal}
         onChangeFolderModal={setFolderModal}
@@ -490,6 +480,19 @@ export function LibraryView({
         onChangeQuizNameInput={setQuizNameInput}
         onCloseRenameQuiz={() => setRenamingQuiz(null)}
         onSaveRenameQuiz={handleRenameQuiz}
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title ?? ''}
+        message={confirmState?.message ?? ''}
+        danger={confirmState?.danger}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={() => {
+          const action = confirmState?.onConfirm;
+          setConfirmState(null);
+          if (action) void action();
+        }}
       />
     </div>
   );

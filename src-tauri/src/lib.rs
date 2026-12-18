@@ -1,6 +1,6 @@
 mod storage;
 
-use std::sync::Mutex;
+use std::sync::RwLock;
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -12,7 +12,7 @@ pub fn run() {
         .setup(|app| {
             let data_dir = storage::init_data_dir(app.handle())?;
             app.manage(storage::StorageState {
-                lock: Mutex::new(()),
+                lock: RwLock::new(()),
                 data_dir,
             });
             Ok(())

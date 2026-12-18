@@ -7,6 +7,7 @@ import './styles/global.css';
 import './styles/components.css';
 import './styles/questions-and-rich.css';
 import './styles/config-and-insights.css';
+import './styles/enhancements.css';
 import { App } from './App';
 
 createRoot(document.getElementById('root')!).render(

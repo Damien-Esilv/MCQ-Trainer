@@ -42,6 +42,26 @@ interface MathPlaceholder {
   html: string;
 }
 
+const RICH_HTML_CACHE = new Map<string, string>();
+const MAX_RICH_CACHE_ENTRIES = 250;
+
+function getCachedHtml(key: string): string | undefined {
+  const hit = RICH_HTML_CACHE.get(key);
+  if (hit !== undefined) {
+    RICH_HTML_CACHE.delete(key);
+    RICH_HTML_CACHE.set(key, hit);
+  }
+  return hit;
+}
+
+function setCachedHtml(key: string, html: string): void {
+  if (RICH_HTML_CACHE.size >= MAX_RICH_CACHE_ENTRIES) {
+    const oldest = RICH_HTML_CACHE.keys().next().value;
+    if (oldest !== undefined) RICH_HTML_CACHE.delete(oldest);
+  }
+  RICH_HTML_CACHE.set(key, html);
+}
+
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
@@ -115,10 +135,17 @@ export function RichContent({
 
   const sanitizedHtml = useMemo(() => {
     if (!content) return '';
+    const copyLabel = t('common.copy');
+    const canCache = !mediaUrls || Object.keys(mediaUrls).length === 0;
+    const cacheKey = canCache ? `${inline ? '1' : '0'}:${copyLabel}:${content}` : '';
+    if (canCache) {
+      const hit = getCachedHtml(cacheKey);
+      if (hit !== undefined) return hit;
+    }
+
     const { processed, placeholders } = extractMathAndProtectCode(content);
 
     const renderer = new Renderer();
-    const copyLabel = t('common.copy');
 
     renderer.code = ({ text, lang }) => {
       const language = lang && hljs.getLanguage(lang) ? lang : '';
@@ -152,11 +179,15 @@ export function RichContent({
       html = html.replace(ph.token, () => ph.html);
     }
 
-    return DOMPurify.sanitize(html, {
+    const clean = DOMPurify.sanitize(html, {
       ADD_TAGS: ['button'],
       ADD_ATTR: ['data-copy-code', 'data-zoomable', 'aria-hidden', 'style'],
       ALLOWED_URI_REGEXP: /^(?:(?:https?|blob):|data:image\/)/i,
     });
+    if (canCache) {
+      setCachedHtml(cacheKey, clean);
+    }
+    return clean;
   }, [content, mediaUrls, inline, t]);
 
   const handleClick = (e: MouseEvent<HTMLElement>) => {

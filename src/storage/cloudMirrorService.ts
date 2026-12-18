@@ -39,23 +39,32 @@ export async function saveCloudMirrorConfig(patch: Partial<CloudMirrorConfig>): 
 export async function syncCloudMirrorToDir(dir: string): Promise<number> {
   const blob = await exportGlobalBackupZip();
   const buf = await blob.arrayBuffer();
-  await invoke('mirror_write_backup', {
-    dir,
-    bytes: Array.from(new Uint8Array(buf)),
+  await invoke('mirror_write_backup', new Uint8Array(buf), {
+    headers: { 'x-mirror-dir': encodeURIComponent(dir) },
   });
   const now = Date.now();
   await setPreference('cloudMirrorLastSyncAt', now);
   return now;
 }
 
+let autoMirrorTimer: ReturnType<typeof setTimeout> | null = null;
+
 export async function triggerAutoMirrorIfEnabled(): Promise<void> {
-  try {
-    const cfg = await getCloudMirrorConfig();
-    if (!cfg.enabled || !cfg.dir) return;
-    await syncCloudMirrorToDir(cfg.dir);
-  } catch {
-    // Silencieux en arrière-plan si le dossier cloud est temporairement indisponible
+  if (autoMirrorTimer) {
+    clearTimeout(autoMirrorTimer);
   }
+  autoMirrorTimer = setTimeout(() => {
+    autoMirrorTimer = null;
+    void (async () => {
+      try {
+        const cfg = await getCloudMirrorConfig();
+        if (!cfg.enabled || !cfg.dir) return;
+        await syncCloudMirrorToDir(cfg.dir);
+      } catch {
+        // Silencieux en arrière-plan si le dossier cloud est temporairement indisponible
+      }
+    })();
+  }, 6000);
 }
 
 export async function restoreFromCloudMirrorDir(

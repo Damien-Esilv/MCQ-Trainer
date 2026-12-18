@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AppIconName } from '../../assets/assets.registry';
 import { useI18n } from '../hooks/useI18n';
@@ -19,27 +19,56 @@ interface ActionMenuProps {
 export function ActionMenu({ items, buttonSize = 'sm' }: ActionMenuProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const [coords, setCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const [pos, setPos] = useState<{ top: number; left: number; maxHeight?: number }>({
+    top: 0,
+    left: 0,
+  });
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const toggleMenu = () => {
-    if (open) {
-      setOpen(false);
-      return;
-    }
-    const rect = triggerRef.current?.getBoundingClientRect();
-    if (rect) {
-      const menuWidth = 200;
-      const left = Math.min(
-        window.innerWidth - menuWidth - 12,
-        Math.max(12, rect.right - menuWidth)
-      );
-      const top = Math.min(window.innerHeight - 220, rect.bottom + 6);
-      setCoords({ top, left });
-    }
-    setOpen(true);
+    setOpen((prev) => !prev);
   };
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const triggerRect = triggerRef.current?.getBoundingClientRect();
+    const menuEl = menuRef.current;
+    if (!triggerRect || !menuEl) return;
+
+    const margin = 12;
+    const gap = 6;
+    const menuRect = menuEl.getBoundingClientRect();
+    const menuWidth = Math.max(menuRect.width, 200);
+    const menuHeight = menuRect.height;
+
+    const left = Math.min(
+      window.innerWidth - menuWidth - margin,
+      Math.max(margin, triggerRect.right - menuWidth)
+    );
+
+    const spaceBelow = window.innerHeight - triggerRect.bottom - gap - margin;
+    const spaceAbove = triggerRect.top - gap - margin;
+
+    if (menuHeight <= spaceBelow) {
+      setPos({ top: triggerRect.bottom + gap, left });
+    } else if (menuHeight <= spaceAbove) {
+      setPos({ top: triggerRect.top - gap - menuHeight, left });
+    } else if (spaceBelow >= spaceAbove) {
+      setPos({
+        top: triggerRect.bottom + gap,
+        left,
+        maxHeight: Math.max(120, spaceBelow),
+      });
+    } else {
+      const clampedH = Math.max(120, spaceAbove);
+      setPos({
+        top: Math.max(margin, triggerRect.top - gap - clampedH),
+        left,
+        maxHeight: clampedH,
+      });
+    }
+  }, [open, items.length]);
 
   useEffect(() => {
     if (!open) return;
@@ -90,7 +119,12 @@ export function ActionMenu({ items, buttonSize = 'sm' }: ActionMenuProps) {
           <div
             ref={menuRef}
             className="action-menu-popover"
-            style={{ top: `${coords.top}px`, left: `${coords.left}px` }}
+            style={{
+              top: `${pos.top}px`,
+              left: `${pos.left}px`,
+              maxHeight: pos.maxHeight ? `${pos.maxHeight}px` : undefined,
+              overflowY: pos.maxHeight ? 'auto' : undefined,
+            }}
             role="menu"
           >
             {items.map((item, idx) => (
